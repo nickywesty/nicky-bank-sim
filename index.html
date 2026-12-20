@@ -46,6 +46,7 @@
   .newtab { border: 1px dashed var(--line); padding: 10px; text-align: center; color: var(--soft); }
   .muted { color: #9a8b70; font-size: 12px; }
   #msg { min-height: 18px; color: var(--text); }
+  .warn { color: var(--text); font-weight: 600; font-size: 13px; margin-top: 4px; }
 </style>
 </head>
 <body>
@@ -491,7 +492,9 @@ function showPresets() {
   sel.disabled = $("usePreset").disabled = !presets.length;
   $("presetNote").textContent = presets.length
     ? "Made by the script from your bank. Use it lays out the whole bank (Undo goes back); ⇅ on a tab orders just that tab."
-    : "None in this code: run Copy my bank again with the newest script to get them.";
+    : "This code has no ready-made layouts. Restart the script so it loads its newest version, run Copy my bank "
+      + "once more and paste the new Bank code here.";
+  $("presetNote").className = presets.length ? "muted" : "warn";
 }
 
 function load(text) {

@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nickyBankOrganizer bank sim</title>
+<style>
+  :root { --bank: #3e3529; --edge: #1d1912; --line: #5c5141; --text: #ff981f; --soft: #c8b89a; --pick: #ffff00; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2a241b; color: var(--soft); font: 14px/1.4 system-ui, sans-serif; }
+  header { padding: 12px 16px; background: var(--edge); border-bottom: 2px solid #000; }
+  h1 { margin: 0 0 4px; color: var(--text); font-size: 20px; }
+  ol { margin: 6px 0 0; padding-left: 20px; }
+  main { display: flex; gap: 16px; padding: 16px; align-items: flex-start; flex-wrap: wrap; }
+  .panel { background: var(--bank); border: 2px solid #000; box-shadow: inset 0 0 0 1px var(--line); padding: 10px; }
+  #side { width: 320px; display: flex; flex-direction: column; gap: 10px; position: sticky; top: 8px; }
+  textarea { width: 100%; height: 90px; background: #1d1912; color: #fff; border: 1px solid #000; font: 12px monospace; }
+  button { background: #4f4434; color: var(--text); border: 1px solid #000; padding: 4px 10px; cursor: pointer; font-weight: 600; }
+  button:hover { background: #64563f; }
+  select { background: #1d1912; color: #fff; border: 1px solid #000; padding: 3px; }
+  ul { margin: 2px 0; padding-left: 18px; }
+  input[type=search] { width: 100%; padding: 4px; background: #1d1912; color: #fff; border: 1px solid #000; }
+  #bank { width: calc(8 * 46px + 40px); min-width: 420px; }
+  #strip { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: 8px; position: sticky; top: 8px; background: var(--bank); z-index: 2; padding: 4px 0; }
+  .tabbtn { width: 46px; height: 40px; display: grid; place-items: center; background: #4f4434; border: 1px solid #000; cursor: pointer; color: var(--text); font-weight: 700; }
+  .tabbtn img { max-width: 36px; max-height: 32px; }
+  .tabbtn.over, .grid.over, .newtab.over { outline: 2px dashed var(--pick); }
+  section { margin-bottom: 10px; }
+  .head { display: flex; align-items: center; gap: 6px; color: var(--text); font-weight: 700; border-bottom: 1px solid var(--line); padding: 2px 0 4px; margin-bottom: 4px; }
+  .head .count { color: var(--soft); font-weight: 400; }
+  .head button { padding: 0 6px; font-size: 12px; }
+  .head .fill { flex: 1; }
+  .grid { display: grid; grid-template-columns: repeat(8, 46px); grid-auto-rows: 40px; min-height: 40px; }
+  .cell { position: relative; display: grid; place-items: center; cursor: grab; border: 1px solid transparent; user-select: none; }
+  .cell img { max-width: 36px; max-height: 32px; pointer-events: none; }
+  .cell .id { font-size: 10px; color: var(--soft); pointer-events: none; }
+  .cell:hover { border-color: var(--line); }
+  .cell.sel { border-color: var(--pick); background: rgba(255, 255, 0, .12); }
+  .cell.dim { opacity: .2; }
+  .cell.hit { border-color: #0f0; }
+  .cell.ph img, .cell.ph .id { opacity: .4; filter: grayscale(.6); }
+  #add { display: grid; grid-template-columns: repeat(6, 46px); grid-auto-rows: 40px; margin-top: 6px; }
+  #add:empty { display: none; }
+  .cell.before::before, .cell.after::after { content: ""; position: absolute; top: 2px; bottom: 2px; width: 3px; background: var(--pick); }
+  .cell.before::before { left: -2px; } .cell.after::after { right: -2px; }
+  .newtab { border: 1px dashed var(--line); padding: 10px; text-align: center; color: var(--soft); }
+  .muted { color: #9a8b70; font-size: 12px; }
+  #msg { min-height: 18px; color: var(--text); }
+</style>
+</head>
+<body>
+<header>
+  <h1>nickyBankOrganizer bank sim</h1>
+  <div>See your bank tab by tab and drag any item where you want it. Then the script puts your real bank in that order.</div>
+  <ol>
+    <li><b>Step 1</b>, in the script's settings: turn on <b>Copy my bank</b> (under Steps) and run it once.</li>
+    <li><b>Step 2</b>: copy the <b>Bank code</b> (under Steps), paste it here and press Load. Then arrange it:
+      <ul>
+        <li>Drag items. Click to pick one, Ctrl+click to pick more, Shift+click to pick a run. Dragging a picked item
+          moves all of them. Drop on a tab button to put them at the end of that tab.</li>
+        <li>Start from a <b>ready-made layout</b> (Main, Ironman, Skiller, Simple), made from your own bank, or press
+          ⇅ on a tab to order just that tab like the layout picked.</li>
+        <li>Gear you don't have yet: search for it under <b>Find an item</b> and drag it in. It shows faded, like a
+          placeholder in game, and keeps its spot for when you get it. Pick placeholders and press Delete to take them out.</li>
+      </ul></li>
+    <li><b>Step 3</b>: press <b>Copy code</b>, paste it into <b>Paste a code</b> (under Steps), turn on
+      <b>Sort the bank</b> and run the script.</li>
+  </ol>
+</header>
+<main>
+  <div id="side">
+    <div class="panel">
+      <b>Bank code from the script</b>
+      <textarea id="input" placeholder="NBO1|1:4151,1079,...|0:995"></textarea>
+      <button id="load">Load</button>
+    </div>
+    <div class="panel">
+      <b>Ready-made layouts</b>
+      <select id="preset"></select> <button id="usePreset">Use it</button>
+      <div class="muted" id="presetNote"></div>
+    </div>
+    <div class="panel">
+      <b>Find an item</b>
+      <input id="find" type="search" placeholder="Name, e.g. rune or *potion(4)">
+      <div class="muted" id="addnote"></div>
+      <div id="add"></div>
+    </div>
+    <div class="panel">
+      <b>Code for the script</b>
+      <textarea id="output" readonly></textarea>
+      <button id="copy">Copy code</button> <button id="undo">Undo</button> <button id="del" title="Take the picked placeholders out (Delete)">Delete placeholder</button>
+      <div id="msg"></div>
+      <div class="muted">The bank has no gaps: items close up like they do in game. The script keeps the main tab's
+        order as it is. Items you get later, which aren't in this list, go after the listed ones in the tab with the most of their kind.
+        A placeholder takes no slot in game (the script can't make real placeholders): the bank closes up, and the item
+        goes in its spot once you have it.</div>
+    </div>
+  </div>
+  <div id="bank" class="panel">
+    <div id="strip"></div>
+    <div id="tabs"></div>
+    <div class="newtab" id="newtab">Drop items here to make a new tab</div>
+  </div>
+</main>
+<script>
+"use strict";
+const ICON = id => "https://static.runelite.net/cache/item/icon/" + id + ".png";
+const ICON2 = id => "https://chisel.weirdgloop.org/static/img/osrs-sprite/" + id + ".png";
+const SAVE = "nbo-bank-sim";
+let names = {};
+let tabs = [];
+let presets = [];         // [{key, tabs: [{n, ids: [id]}]}]: the script's ready-made layouts for this bank
+const PRESET_SAVE = "nbo-bank-sim-presets";
+const PRESET_NAMES = { MAIN: "Main / PvM", IRONMAN: "Ironman", SKILLER: "Skiller", SIMPLE: "Simple (4 tabs)" };            // [{n: 1..9 (0 = main tab, always last), items: [{id, k}]}]
+let picked = new Set();   // item keys
+let anchor = null;        // {t, i} for shift+click
+let dragging = null;      // [item] being dragged
+let undo = [];
+let nextKey = 1;
+
+const $ = id => document.getElementById(id);
+
+function item(id, ph) { return ph ? { id, k: nextKey++, ph: true } : { id, k: nextKey++ }; }
+
+// A bank code: your order ("1:4151,~11832|0:995", ~ a placeholder), then the ready-made layouts ("P:MAIN|1:0,1a,=4151",
+// each item its place among yours in base 36, or =id).
+function parse(text) {
+  const own = [];
+  const flat = [];
+  const known = new Set();
+  const found = [];
+  let cur = own;
+  let preset = null;
+  let seen = new Set();
+  for (const raw of text.split(/[|\r\n]+/)) {
+    const part = raw.trim();
+    if (!part || /^nbo1$/i.test(part)) continue;
+    const pm = part.match(/^p:(\w+)$/i);
+    if (pm) {
+      preset = { key: pm[1].toUpperCase(), tabs: [] };
+      found.push(preset);
+      cur = preset.tabs;
+      seen = new Set();
+      continue;
+    }
+    const m = part.match(/^(\d)\s*:(.*)$/) || part.match(/^tab\s*(\d)()$/i) || (/^main/i.test(part) ? [part, "0", ""] : null);
+    let ids = part;
+    if (m) {
+      const n = +m[1];
+      if (seen.has(n)) continue;
+      seen.add(n);
+      cur.push({ n, items: [] });
+      ids = m[2];
+    } else if (!cur.length) {
+      cur.push({ n: 1, items: [] });
+      seen.add(1);
+    }
+    for (const s of ids.split(/[,\s]+/)) {
+      if (!s) continue;
+      if (preset) {
+        const id = s.startsWith("=") ? parseInt(s.slice(1), 10) : flat[parseInt(s, 36)];
+        if (id > 0) cur[cur.length - 1].items.push(id);
+        continue;
+      }
+      // "~4151": a placeholder, an item not in the bank
+      const ph = s.startsWith("~");
+      const id = parseInt(ph ? s.slice(1) : s, 10);
+      if (!(id > 0)) continue;
+      cur[cur.length - 1].items.push(item(id, ph));
+      if (!known.has(id)) { known.add(id); flat.push(id); }
+    }
+  }
+  const ordered = list => {
+    // numbered tabs in number order, the main tab last
+    let main = list.find(t => t.n === 0);
+    const rest = list.filter(t => t.n !== 0).sort((a, b) => a.n - b.n);
+    if (!main) main = { n: 0, items: [] };
+    return [...rest, main];
+  };
+  return {
+    tabs: ordered(own),
+    presets: found.map(p => ({ key: p.key, tabs: ordered(p.tabs).map(t => ({ n: t.n, ids: t.items })) }))
+  };
+}
+
+function code() {
+  let n = 0;
+  const parts = ["NBO1"];
+  for (const t of tabs) {
+    if (!t.items.length) continue;
+    const num = t.n === 0 ? 0 : ++n;
+    parts.push(num + ":" + t.items.map(i => (i.ph ? "~" : "") + i.id).join(","));
+  }
+  return parts.join("|");
+}
+
+function snapshot() {
+  undo.push(JSON.stringify(tabs));
+  if (undo.length > 100) undo.shift();
+}
+
+function changed() {
+  // numbered tabs keep their place; number them by place
+  let n = 0;
+  for (const t of tabs) if (t.n !== 0) t.n = ++n;
+  $("output").value = code();
+  localStorage.setItem(SAVE, $("output").value);
+  render();
+}
+
+function name(id) { return names[id] || ("Item " + id); }
+
+function matches(id, q) {
+  if (!q) return false;
+  const n = name(id).toLowerCase();
+  if (!q.includes("*")) return n.includes(q);
+  const re = new RegExp("^" + q.split("*").map(s => s.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*") + "$");
+  return re.test(n);
+}
+
+function render() {
+  const q = $("find").value.trim().toLowerCase();
+  const strip = $("strip");
+  const box = $("tabs");
+  strip.innerHTML = "";
+  box.innerHTML = "";
+  tabs.forEach((t, ti) => {
+    const label = t.n === 0 ? "Main tab" : "Tab " + t.n;
+    const btn = document.createElement("div");
+    btn.className = "tabbtn";
+    btn.title = label + " (drop here to put items at its end)";
+    if (t.items.length && t.n !== 0) {
+      btn.appendChild(icon(t.items[0].id));
+    } else {
+      btn.textContent = t.n === 0 ? "∞" : t.n;
+    }
+    btn.onclick = () => $("sec" + ti).scrollIntoView({ behavior: "smooth", block: "start" });
+    dropZone(btn, () => ({ t: ti, i: tabs[ti].items.length }));
+    strip.appendChild(btn);
+
+    const sec = document.createElement("section");
+    sec.id = "sec" + ti;
+    const head = document.createElement("div");
+    head.className = "head";
+    const ph = t.items.filter(x => x.ph).length;
+    head.innerHTML = "<span>" + label + "</span><span class='count'>" + (t.items.length - ph) + " items"
+      + (ph ? ", " + ph + " placeholders" : "") + "</span><span class='fill'></span>";
+    head.appendChild(button("⇅", "Order this tab like the ready-made layout picked on the left", () => orderLike(ti), !presets.length));
+    if (t.n !== 0) {
+      head.appendChild(button("↑", "Move this tab up", () => moveTab(ti, -1), ti === 0));
+      head.appendChild(button("↓", "Move this tab down", () => moveTab(ti, 1), tabs[ti + 1].n === 0));
+      head.appendChild(button("A-Z", "Sort this tab by name", () => sortTab(ti)));
+      head.appendChild(button("✕", "Remove this tab (its items go to the main tab)", () => removeTab(ti)));
+    }
+    sec.appendChild(head);
+    const grid = document.createElement("div");
+    grid.className = "grid";
+    dropZone(grid, () => ({ t: ti, i: tabs[ti].items.length }));
+    t.items.forEach((it, i) => grid.appendChild(cell(it, ti, i, q)));
+    sec.appendChild(grid);
+    box.appendChild(sec);
+  });
+  renderAdd(q);
+}
+
+// Items to add as placeholders: every item whose name matches, one per name, that the bank does not hold.
+function renderAdd(q) {
+  const box = $("add");
+  box.innerHTML = "";
+  $("addnote").textContent = "";
+  if (q.length < 2) return;
+  if (!Object.keys(names).length) { $("addnote").textContent = "Item names are still loading..."; return; }
+  const have = new Set();
+  for (const t of tabs) for (const x of t.items) have.add(name(x.id).toLowerCase());
+  const seen = new Set();
+  let n = 0, more = false;
+  for (const id in names) {
+    const nm = (names[id] || "").toLowerCase();
+    if (!nm || nm === "null" || seen.has(nm) || have.has(nm) || !matches(+id, q)) continue;
+    seen.add(nm);
+    if (n++ >= 48) { more = true; break; }
+    const c = document.createElement("div");
+    c.className = "cell ph";
+    c.title = names[id] + ": drag it into a tab as a placeholder";
+    c.draggable = true;
+    c.appendChild(icon(+id));
+    c.ondragstart = e => {
+      dragging = [item(+id, true)];
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", id);
+    };
+    c.ondragend = () => { dragging = null; clearMarks(); };
+    box.appendChild(c);
+  }
+  $("addnote").textContent = n === 0 ? "No other items by that name"
+    : "Not in your bank" + (more ? " (first 48, type more of the name)" : "") + ": drag one in as a placeholder";
+}
+
+function deletePlaceholders() {
+  const gone = new Set();
+  for (const t of tabs) for (const x of t.items) if (x.ph && picked.has(x.k)) gone.add(x.k);
+  if (!gone.size) { $("msg").textContent = "Pick a placeholder first: only placeholders can be taken out"; return; }
+  snapshot();
+  for (const t of tabs) t.items = t.items.filter(x => !gone.has(x.k));
+  picked = new Set();
+  changed();
+  $("msg").textContent = "Took out " + gone.size + " placeholder" + (gone.size > 1 ? "s" : "");
+}
+
+function button(text, title, fn, disabled) {
+  const b = document.createElement("button");
+  b.textContent = text;
+  b.title = title;
+  b.disabled = !!disabled;
+  b.onclick = fn;
+  return b;
+}
+
+function icon(id) {
+  const img = document.createElement("img");
+  img.src = ICON(id);
+  img.alt = name(id);
+  img.onerror = () => {
+    if (img.dataset.tried) { img.replaceWith(Object.assign(document.createElement("span"), { className: "id", textContent: id })); return; }
+    img.dataset.tried = "1";
+    img.src = ICON2(id);
+  };
+  return img;
+}
+
+function cell(it, ti, i, q) {
+  const c = document.createElement("div");
+  c.className = "cell" + (it.ph ? " ph" : "") + (picked.has(it.k) ? " sel" : "") + (q ? (matches(it.id, q) ? " hit" : " dim") : "");
+  c.title = name(it.id) + (it.ph ? " (placeholder: not in your bank)" : "");
+  c.draggable = true;
+  c.appendChild(icon(it.id));
+  c.onclick = e => pick(e, ti, i);
+  c.ondragstart = e => {
+    if (!picked.has(it.k)) { picked = new Set([it.k]); anchor = { t: ti, i }; }
+    dragging = [];
+    for (const t of tabs) for (const x of t.items) if (picked.has(x.k)) dragging.push(x);
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", String(it.id));
+  };
+  c.ondragend = () => { dragging = null; clearMarks(); };
+  c.ondragover = e => {
+    if (!dragging) return;
+    e.preventDefault();
+    e.stopPropagation();
+    clearMarks();
+    c.classList.add(after(e, c) ? "after" : "before");
+  };
+  c.ondragleave = () => c.classList.remove("before", "after");
+  c.ondrop = e => {
+    if (!dragging) return;
+    e.preventDefault();
+    e.stopPropagation();
+    move(dragging, ti, i + (after(e, c) ? 1 : 0));
+  };
+  return c;
+}
+
+function after(e, c) {
+  const r = c.getBoundingClientRect();
+  return e.clientX > r.left + r.width / 2;
+}
+
+function clearMarks() {
+  document.querySelectorAll(".before,.after,.over").forEach(x => x.classList.remove("before", "after", "over"));
+}
+
+function dropZone(el, where) {
+  el.addEventListener("dragover", e => { if (!dragging) return; e.preventDefault(); clearMarks(); el.classList.add("over"); });
+  el.addEventListener("dragleave", () => el.classList.remove("over"));
+  el.addEventListener("drop", e => {
+    if (!dragging) return;
+    e.preventDefault();
+    const w = where();
+    move(dragging, w.t, w.i);
+  });
+}
+
+function pick(e, ti, i) {
+  const k = tabs[ti].items[i].k;
+  if (e.shiftKey && anchor && anchor.t === ti) {
+    const [a, b] = [Math.min(anchor.i, i), Math.max(anchor.i, i)];
+    if (!(e.ctrlKey || e.metaKey)) picked = new Set();
+    for (let x = a; x <= b; x++) picked.add(tabs[ti].items[x].k);
+  } else if (e.ctrlKey || e.metaKey) {
+    picked.has(k) ? picked.delete(k) : picked.add(k);
+    anchor = { t: ti, i };
+  } else {
+    picked = picked.size === 1 && picked.has(k) ? new Set() : new Set([k]);
+    anchor = { t: ti, i };
+  }
+  render();
+}
+
+// Moves the items to tab ti before the item now at index at (at = length: the end), keeping their order.
+function move(list, ti, at) {
+  const target = tabs[ti];
+  const ref = target.items[at];
+  const moving = new Set(list.map(x => x.k));
+  if (ref && moving.has(ref.k)) {
+    // dropped on itself: before the next item that is not moving
+    let j = at;
+    while (j < target.items.length && moving.has(target.items[j].k)) j++;
+    return place(list, ti, target.items[j]);
+  }
+  place(list, ti, ref);
+}
+
+function place(list, ti, ref, saved) {
+  if (!saved) snapshot();
+  const moving = new Set(list.map(x => x.k));
+  for (const t of tabs) t.items = t.items.filter(x => !moving.has(x.k));
+  const target = tabs[ti];
+  const idx = ref ? target.items.indexOf(ref) : -1;
+  target.items.splice(idx < 0 ? target.items.length : idx, 0, ...list);
+  dragging = null;
+  clearMarks();
+  changed();
+}
+
+function moveTab(ti, d) {
+  snapshot();
+  const [t] = tabs.splice(ti, 1);
+  tabs.splice(ti + d, 0, t);
+  changed();
+}
+
+function sortTab(ti) {
+  snapshot();
+  tabs[ti].items.sort((a, b) => name(a.id).localeCompare(name(b.id)));
+  changed();
+}
+
+function removeTab(ti) {
+  snapshot();
+  const [t] = tabs.splice(ti, 1);
+  tabs[tabs.length - 1].items.push(...t.items);
+  changed();
+}
+
+function presetIds(key) {
+  const p = presets.find(x => x.key === key);
+  return p ? p.tabs : null;
+}
+
+// The whole bank laid out like a ready-made layout; items it does not hold (placeholders) stay in their tab number.
+function usePreset() {
+  const ptabs = presetIds($("preset").value);
+  if (!ptabs) return;
+  snapshot();
+  const was = new Map();
+  for (const t of tabs) for (const x of t.items) if (!was.has(x.id)) was.set(x.id, x);
+  const placed = new Set();
+  const next = ptabs.map(t => ({ n: t.n, items: t.ids.filter(id => !placed.has(id) && placed.add(id)).map(id => item(id, was.get(id) && was.get(id).ph)) }));
+  for (const t of tabs) for (const x of t.items) {
+    if (placed.has(x.id)) continue;
+    placed.add(x.id);
+    const to = next.find(y => y.n === t.n && y.n !== 0) || next.filter(y => y.n !== 0).pop() || next[next.length - 1];
+    to.items.push(item(x.id, x.ph));
+  }
+  tabs = next;
+  picked = new Set();
+  changed();
+  $("msg").textContent = "Laid out like " + (PRESET_NAMES[$("preset").value] || $("preset").value) + ". Undo goes back.";
+}
+
+// One tab put in the order the picked layout gives its items; items the layout does not hold keep their order after them.
+function orderLike(ti) {
+  const ptabs = presetIds($("preset").value);
+  if (!ptabs) return;
+  const rank = new Map();
+  ptabs.forEach((t, a) => t.ids.forEach((id, b) => { if (!rank.has(id)) rank.set(id, (t.n === 0 ? 99 : a) * 10000 + b); }));
+  snapshot();
+  const items = tabs[ti].items;
+  const pos = new Map(items.map((x, i) => [x.k, i]));
+  const r = x => rank.has(x.id) ? rank.get(x.id) : 1e9 + pos.get(x.k);
+  items.sort((a, b) => r(a) - r(b));
+  changed();
+  $("msg").textContent = "Ordered like " + (PRESET_NAMES[$("preset").value] || $("preset").value);
+}
+
+function showPresets() {
+  const sel = $("preset");
+  const had = sel.value;
+  sel.innerHTML = "";
+  for (const p of presets) sel.appendChild(Object.assign(document.createElement("option"), { value: p.key, textContent: PRESET_NAMES[p.key] || p.key }));
+  if (had && presets.some(p => p.key === had)) sel.value = had;
+  sel.disabled = $("usePreset").disabled = !presets.length;
+  $("presetNote").textContent = presets.length
+    ? "Made by the script from your bank. Use it lays out the whole bank (Undo goes back); ⇅ on a tab orders just that tab."
+    : "None in this code: run Copy my bank again with the newest script to get them.";
+}
+
+function load(text) {
+  const read = parse(text);
+  tabs = read.tabs;
+  if (read.presets.length) {
+    presets = read.presets;
+    localStorage.setItem(PRESET_SAVE, JSON.stringify(presets));
+  }
+  showPresets();
+  picked = new Set();
+  undo = [];
+  changed();
+  const n = tabs.reduce((s, t) => s + t.items.length, 0);
+  $("msg").textContent = n ? "Loaded " + n + " items in " + (tabs.length - 1) + " tabs" : "No items in that code";
+}
+
+$("load").onclick = () => load($("input").value);
+$("find").oninput = render;
+$("copy").onclick = async () => {
+  $("output").select();
+  try { await navigator.clipboard.writeText($("output").value); } catch (e) { document.execCommand("copy"); }
+  $("msg").textContent = "Copied. Paste it into Paste a code in the script's settings, then run it.";
+};
+$("del").onclick = deletePlaceholders;
+$("usePreset").onclick = usePreset;
+$("undo").onclick = () => {
+  if (!undo.length) return;
+  tabs = JSON.parse(undo.pop());
+  changed();
+};
+document.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "z" && document.activeElement.tagName !== "TEXTAREA") { e.preventDefault(); $("undo").click(); }
+  if ((e.key === "Delete" || e.key === "Backspace") && !/^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName)) { e.preventDefault(); deletePlaceholders(); }
+});
+const newtab = $("newtab");
+newtab.addEventListener("dragover", e => { if (!dragging) return; e.preventDefault(); newtab.classList.add("over"); });
+newtab.addEventListener("dragleave", () => newtab.classList.remove("over"));
+newtab.addEventListener("drop", e => {
+  if (!dragging) return;
+  e.preventDefault();
+  if (tabs.length > 9) { $("msg").textContent = "The bank has 9 tabs at most"; return; }
+  snapshot();
+  tabs.splice(tabs.length - 1, 0, { n: 99, items: [] });
+  place(dragging, tabs.length - 2, null, true);
+});
+
+fetch("https://static.runelite.net/cache/item/names.json")
+  .then(r => r.json()).then(j => { names = j; render(); }).catch(() => {});
+const fromLink = decodeURIComponent(location.hash.slice(1));
+const saved = /^NBO1/i.test(fromLink) ? fromLink : localStorage.getItem(SAVE);
+window.addEventListener("hashchange", () => {
+  const code = decodeURIComponent(location.hash.slice(1));
+  if (/^NBO1/i.test(code)) { $("input").value = code; load(code); }
+});
+try { presets = JSON.parse(localStorage.getItem(PRESET_SAVE) || "[]"); } catch (e) { presets = []; }
+if (saved) { $("input").value = saved; load(saved); } else { tabs = [{ n: 0, items: [] }]; showPresets(); changed(); }
+</script>
+</body>
+</html>

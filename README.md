@@ -17,10 +17,15 @@ See your OSRS bank tab by tab, arrange it by dragging, and let nickyBankOrganize
    - **Line up sets**: ⊞ on a tab (or Every tab) puts full sets side by side, one set a column: helms, bodies, legs,
      shields, gloves and boots each in their own row. The bank has no gaps, so the tab's other items fill the empty
      cells; a tab with too few of them says how many it needs.
-   - **Boss tab**: pick Vorkath, Zulrah, Chambers of Xeric, Theatre of Blood or Tombs of Amascut and a tab. It gathers
+   - **Boss tab**: pick a boss (Vorkath, Zulrah, Barrows, Nex, Corrupted Gauntlet, the three raids, the four God Wars generals, or Cerberus, Alchemical Hydra, Abyssal Sire, Kraken, Grotesque Guardians and Thermonuclear smoke devil) and a tab. It gathers
      what you own for that boss from every tab: the gear from the OSRS Wiki strategy page (best first, slot by slot),
      the supplies and the drops.
    - **Find an item** also moves everything it finds to a tab you pick (e.g. `*potion(4)` into a new tab).
+   - Tick **Add what I don't have as placeholders** on a boss tab to plan it: each gear, supply or drop line you own
+     nothing of gets its best item as a placeholder.
+   - Each tab's buttons: **gp** sorts by GE price (dearest first, prices from the OSRS Wiki), **⚗** puts every dose or
+     charge of an item together (4 to 1), **◌** turns the tab into placeholders as a plan (press again to undo it),
+     **⊞** lines up sets, **⇅** orders it like the picked ready-made layout, **A-Z** by name.
    - Gear you don't have yet: search for it under **Find an item** and drag it in as a placeholder (faded). It keeps
      its spot for when you get it. Pick placeholders and press Delete to take them out.
    - **Undo** (Ctrl+Z) goes back a step. Nothing is saved: closing or reloading the page clears it, so copy the code before you leave.
@@ -31,4 +36,4 @@ Notes: the bank has no gaps in game, so items close up and a placeholder takes n
 script leaves the main tab's order as it is. Items you get later go after the listed ones, in the tab with the most of
 their kind.
 
-Nothing you paste is saved or sent anywhere: the page has no server and keeps nothing in your browser. Item names come from the RuneLite item cache (static.runelite.net) as one list for every item, and each icon is loaded from there by its item id.
+Nothing you paste is saved or sent anywhere: the page has no server and keeps nothing in your browser. Item names come from the RuneLite item cache (static.runelite.net) as one list for every item, and each icon is loaded from there by its item id. Prices (only when you press gp) are the OSRS Wiki's full price list, the same for everyone.

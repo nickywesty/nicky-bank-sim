@@ -14,6 +14,13 @@ See your OSRS bank tab by tab, arrange it by dragging, and let nickyBankOrganize
      bottom to make a new tab.
    - **Ready-made layouts** (Main / PvM, Ironman, Skiller, Simple) are made by the script from your own bank:
      **Use it** lays out the whole bank, and **⇅** on a tab orders just that tab like the picked layout.
+   - **Line up sets**: ⊞ on a tab (or Every tab) puts full sets side by side, one set a column: helms, bodies, legs,
+     shields, gloves and boots each in their own row. The bank has no gaps, so the tab's other items fill the empty
+     cells; a tab with too few of them says how many it needs.
+   - **Boss tab**: pick Vorkath, Zulrah, Chambers of Xeric, Theatre of Blood or Tombs of Amascut and a tab. It gathers
+     what you own for that boss from every tab: the gear from the OSRS Wiki strategy page (best first, slot by slot),
+     the supplies and the drops.
+   - **Find an item** also moves everything it finds to a tab you pick (e.g. `*potion(4)` into a new tab).
    - Gear you don't have yet: search for it under **Find an item** and drag it in as a placeholder (faded). It keeps
      its spot for when you get it. Pick placeholders and press Delete to take them out.
    - **Undo** (Ctrl+Z) goes back a step. Nothing is saved: closing or reloading the page clears it, so copy the code before you leave.

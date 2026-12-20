@@ -19,6 +19,8 @@
   button:hover { background: #64563f; }
   select { background: #1d1912; color: #fff; border: 1px solid #000; padding: 3px; }
   ul { margin: 2px 0; padding-left: 18px; }
+  .row { margin: 4px 0; }
+  label { margin-right: 8px; }
   input[type=search] { width: 100%; padding: 4px; background: #1d1912; color: #fff; border: 1px solid #000; }
   #bank { width: calc(8 * 46px + 40px); min-width: 420px; }
   #strip { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: 8px; position: sticky; top: 8px; background: var(--bank); z-index: 2; padding: 4px 0; }
@@ -61,6 +63,8 @@
           moves all of them. Drop on a tab button to put them at the end of that tab.</li>
         <li>Start from a <b>ready-made layout</b> (Main, Ironman, Skiller, Simple), made from your own bank, or press
           ⇅ on a tab to order just that tab like the layout picked.</li>
+        <li><b>Line up sets</b> (⊞ on a tab) puts full sets side by side, one set a column. <b>Boss tab</b> gathers
+          your gear, supplies and drops for a boss into one tab. <b>Find an item</b> can move everything it finds to a tab.</li>
         <li>Gear you don't have yet: search for it under <b>Find an item</b> and drag it in. It shows faded, like a
           placeholder in game, and keeps its spot for when you get it. Pick placeholders and press Delete to take them out.</li>
       </ul></li>
@@ -83,8 +87,26 @@
     <div class="panel">
       <b>Find an item</b>
       <input id="find" type="search" placeholder="Name, e.g. rune or *potion(4)">
+      <div id="moveFound" class="row">Move what is found to <select id="foundTo"></select> <button id="moveFoundBtn">Move</button></div>
       <div class="muted" id="addnote"></div>
       <div id="add"></div>
+    </div>
+    <div class="panel">
+      <b>Boss tab</b>
+      <div class="row"><select id="boss"></select> into <select id="bossTo"></select></div>
+      <div class="row"><label><input type="checkbox" id="bGear" checked> Gear</label>
+        <label><input type="checkbox" id="bSupplies" checked> Supplies</label>
+        <label><input type="checkbox" id="bDrops" checked> Drops</label></div>
+      <button id="makeBoss">Make boss tab</button>
+      <div class="muted">Gathers what you own for the boss from every tab: its gear from the OSRS Wiki's strategy page
+        (best first, slot by slot), the supplies it suggests and its drops.</div>
+    </div>
+    <div class="panel">
+      <b>Line up sets</b>
+      <button id="setsAll">Every tab</button> <span class="muted">or ⊞ on one tab</span>
+      <div class="muted" id="setsNote">Full sets (3 or more pieces) go side by side, one set a column: helms, bodies,
+        legs, shields, gloves and boots each in their own row. The tab's other items fill the gaps, since the bank
+        has none.</div>
     </div>
     <div class="panel">
       <b>Code for the script</b>
@@ -112,6 +134,10 @@ const ICON2 = id => "https://chisel.weirdgloop.org/static/img/osrs-sprite/" + id
 let names = {};
 let tabs = [];
 let presets = [];         // [{key, tabs: [{n, ids: [id]}]}]: the script's ready-made layouts for this bank
+let slotOf = new Map();  // item id -> worn slot letter, from the code's S: part (h c n a w b s l g f r)
+const SET_ROWS = ["h", "b", "l", "s", "g", "f"];
+// From the OSRS Wiki strategy and drop pages (bosses.json): lines of names best first, "*" any text.
+const BOSSES = {"VORKATH":{"name":"Vorkath","gear":["Torva full helm|Slayer helmet (i)|Neitiznot faceguard|Serpentine helm*|Oathplate helm|Justiciar faceguard|Blood Moon helm|Helm of Neitiznot|Guthan's helm*|Torag's helm*|Verac's helm*|Dharok's helm*","Infernal cape|Fire cape|Ardougne cloak 4","Amulet of rancour|Salve amulet (e)|Salve amulet(ei)|Amulet of torture","Rada's blessing 4|Holy blessing|Unholy blessing|Peaceful blessing|Honourable blessing|War blessing|Ancient blessing|Rada's blessing 3|Rada's blessing 2","Dragon hunter lance|Osmumten's fang|Ghrazi rapier|Zamorakian hasta|Abyssal dagger|Abyssal dagger (p++)|Belle's folly","Torva platebody|Bandos chestplate|Oathplate chest|Justiciar chestguard|Blood Moon chestplate|Torag's platebody*|Dharok's platebody*|Guthan's platebody*|Verac's brassard*|Fighter torso","Avernic defender|Dragonfire shield|Dragon defender|Rondache","Torva platelegs|Bandos tassets|Oathplate legs|Justiciar legguards|Blood Moon tassets|Torag's platelegs*|Dharok's platelegs*|Guthan's chainskirt*|Verac's plateskirt*","Ferocious gloves|Barrows gloves","Avernic treads (max)|Primordial boots|Echo boots|Dragon boots|Guardian boots|Granite boots|Rune boots","Ultor ring|Berserker ring (i)|Lightbearer","Voidwaker|Burning claws","Dragon claws","Elder maul|Bandos godsword|Crimson kisten","Dragon warhammer|Bone dagger","Masori mask (f)|Void ranger helm|Masori mask|Serpentine helm*|Crystal helm*|Karil's coif*|Hueycoatl hide coif|Saradomin coif|Guthix coif|Zamorak coif|Armadyl coif|Bandos coif|Ancient coif|Archer helm","Dizana's quiver*|Blessed Dizana's quiver|Ava's assembler|Ava's accumulator|Ranging cape*","Salve amulet(ei)","Diamond ascension bolts (e)|Ruby dragon bolts (e)|Diamond dragon bolts (e)|Ruby bolts (e)|Diamond bolts (e)","Ascension crossbows|Dragon hunter crossbow|Toxic blowpipe*|Bow of Faerdhinen*|Armadyl crossbow|Dragon crossbow|Rune crossbow","Masori body (f)|Elite void top|Masori body|Void knight top|Crystal body*|Karil's leathertop*|Hueycoatl hide body|Saradomin d'hide body|Guthix d'hide body|Zamorak d'hide body|Armadyl d'hide body|Bandos d'hide body|Ancient d'hide body|Black d'hide body","Twisted buckler|Dragonfire ward|Anti-dragon shield","Masori chaps (f)|Elite void robe|Masori chaps|Void knight robe|Crystal legs*|Karil's leatherskirt*|Hueycoatl hide chaps|Saradomin chaps|Guthix chaps|Zamorak chaps|Armadyl chaps|Bandos chaps|Ancient chaps|Black d'hide chaps","Zaryte vambraces|Void knight gloves|Barrows gloves","Avernic treads (max)|Pegasian boots|Ranger boots|Saradomin d'hide boots|Guthix d'hide boots|Zamorak d'hide boots|Armadyl d'hide boots|Bandos d'hide boots|Ancient d'hide boots|Aranea boots|Mixed hide boots","Venator ring|Lightbearer|Archers ring (i)|Ring of the gods (i)|Ring of suffering (ri)|Ring of shadows|Explorer's ring 4","Zaryte crossbow","Elder maul|Bandos godsword|Tonalztics of Ralos*","Armadyl crossbow"],"supplies":["Divine ranging potion*|Divine bastion potion*|Bastion potion*|Ranging potion*","Divine super combat potion*|Super combat potion*","Extended super antifire*|Super antifire potion*|Extended antifire*","Extended anti-venom+*|Anti-venom+*","Super restore*|Prayer potion*","Surge potion*","Manta ray|Dark crab|Shark","Anglerfish","Cooked karambwan","Guthix rest*","Heavy bonesack|Reagent pouch","Divine rune pouch|Rune pouch","Dust rune","Chaos rune","Law rune","Slayer's staff|Slayer's staff (e)|Staff of the Dead|Toxic Staff of the Dead|Staff of Light|Staff of Balance|Void knight mace|Skull sceptre*","Fremennik sea boots 4|Enchanted lyre*|Rellekka teleport","Teleport to house","Ring of dueling*"],"drops":["Superior dragon bones","Blue dragonhide","Vorkath's head","Draconic visage","Skeletal visage","Jar of Decay","Dragonbone necklace","Vorki","Scaly blue dragonhide","Dragon bolts (unf)","Onyx bolt tips","Dragon arrowtips","Dragon dart tip","Wrath rune"]},"ZULRAH":{"name":"Zulrah","gear":["Slayer helmet (i)|Masori mask (f)|Crystal helm*|Masori mask|Serpentine helm*|Saradomin coif|Guthix coif|Zamorak coif|Armadyl coif|Bandos coif|Ancient coif|Karil's coif*|Void ranger helm","Dizana's quiver*|Blessed Dizana's quiver|Ava's assembler|Ava's accumulator|Ranging cape*","Necklace of rupture|Necklace of anguish*|Amulet of fury*|Amulet of glory*|Amulet of the Damned*|Bonecrusher necklace|Dragonbone necklace","Seeking dragon arrow|Diamond ascension bolts (e)|Seeking amethyst arrow|Dragon arrow|Amethyst arrow|Moonlight antler bolts|Atlatl dart|Ruby bolts (e)|Bolt rack","Twisted bow|Ascension crossbows|Toxic blowpipe*|Bow of Faerdhinen*|Hunters' sunlight crossbow|Eclipse atlatl|Karil's crossbow*|Rune crossbow|Magic shortbow (i)|Rosewood blowpipe*","Masori body (f)|Crystal body*|Masori body|Hueycoatl hide body|Saradomin d'hide body|Guthix d'hide body|Zamorak d'hide body|Armadyl d'hide body|Bandos d'hide body|Ancient d'hide body|Karil's leathertop*|Elite void top|Black d'hide body","Masori chaps (f)|Crystal legs*|Masori chaps|Hueycoatl hide chaps|Saradomin chaps|Guthix chaps|Zamorak chaps|Armadyl chaps|Bandos chaps|Ancient chaps|Karil's leatherskirt*|Elite void robe|Black d'hide chaps","Zaryte vambraces|Barrows gloves|Void knight gloves","Avernic treads (max)|Echo boots|Pegasian boots|Saradomin d'hide boots|Guthix d'hide boots|Zamorak d'hide boots|Armadyl d'hide boots|Bandos d'hide boots|Ancient d'hide boots|Aranea boots","Ring of suffering (ri)|Ring of suffering (i)|Venator ring|Ring of recoil","Dragon knife","Toxic blowpipe*|Rosewood blowpipe*","Dark bow","Tonalztics of Ralos*|Accursed sceptre*","Magic comp bow|Magic longbow","Slayer helmet (i)|Ancestral hat|Virtus mask|Serpentine helm*|Ahrim's hood*|Blue Moon helm|Dagon'hai hat|Infinity hat|Bloodbark helm|Void mage helm|Mystic hat","Imbued Saradomin cape|Imbued Guthix cape|Imbued Zamorak cape","Occult necklace|Elemental amulet|Amulet of fire|Amulet of fury*|Bonecrusher necklace|Amulet of glory*","Rada's blessing 4|Holy blessing|Unholy blessing|Peaceful blessing|Honourable blessing|War blessing|Ancient blessing|Rada's blessing 3|Rada's blessing 2","Tumeken's shadow|Eye of Ayak|Zorya's tome|Harmonised Nightmare staff|Sanguinesti staff|Twinflame staff|Staff of the Dead|Trident of the Swamp|Smoke battlestaff|Purging staff","Ancestral robe top|Virtus robe top|Ahrim's robetop*|Blue Moon chestplate|Dagon'hai robe top|Infinity top|Bloodbark body|Elite void top|Mystic robe top","Tome of Fire|Elidinis' ward (f)|Arcane spirit shield|Elidinis' ward|Mage's book|Ancient wyvern shield|Malediction ward|Book of the Dead|Book of Darkness","Ancestral robe bottom|Virtus robe bottom|Ahrim's robeskirt*|Blue Moon tassets|Dagon'hai robe bottom|Infinity bottoms|Bloodbark legs|Elite void robe|Mystic robe bottom","Confliction gauntlets|Tormented bracelet|Void knight gloves|Barrows gloves","Avernic treads (max)|Eternal boots|Echo boots|Infinity boots|Aranea boots","Magus ring|Ring of recoil","Ring of suffering (ri)","Zorya's tome"],"supplies":["Divine ranging potion*|Divine bastion potion*|Bastion potion*|Ranging potion*","Saturated heart|Imbued heart|Forgotten brew*|Magic potion*","Extended anti-venom+*|Anti-venom+*","Prayer potion*|Super restore*","Dark crab|Shark|Monkfish","Anglerfish","Cooked karambwan","Zul-andra teleport","Ring of dueling*","Desert amulet 4","Book of the Dead","Divine rune pouch|Rune pouch","Fire rune","Blood rune","Cosmic rune","Air rune","Death rune","Soul rune","Teleport to house"],"drops":["Zulrah's scales","Tanzanite fang","Magic fang","Serpentine visage","Uncut onyx","Tanzanite mutagen","Magma mutagen","Jar of Swamp","Pet Snakeling","Zul-andra teleport","Tanzanite helm*|Magma helm*","Toxic Staff of the Dead","Dragon halberd"]},"COX":{"name":"Chambers of Xeric","gear":["Torva full helm|Oathplate helm|Neitiznot faceguard|Inquisitor's great helm|Serpentine helm*|Blood Moon helm|Helm of Neitiznot|Eclipse Moon helm|Blue Moon helm","Infernal cape|Fire cape","Amulet of rancour|Amulet of torture*|Amulet of blood fury|Amulet of fury*","Scythe of Vitur*|Dragon hunter lance|Soulreaper axe|Ghrazi rapier|Blade of Saeldor*|Dual macuahuitl|Noxious halberd|Abyssal tentacle*|Abyssal whip*|Zamorakian hasta","Torva platebody|Oathplate chest|Inquisitor's hauberk|Bandos chestplate|Blood Moon chestplate|Fighter torso|Eclipse Moon chestplate|Blue Moon chestplate","Avernic defender|Dragon defender","Torva platelegs|Oathplate legs|Inquisitor's plateskirt|Bandos tassets|Blood Moon tassets|Eclipse Moon tassets|Blue Moon tassets","Ferocious gloves|Barrows gloves","Avernic treads (max)|Primordial boots|Aranea boots|Dragon boots","Lightbearer|Ultor ring|Berserker ring (i)|Brimstone ring","Bandos godsword|Elder maul|Dragon warhammer","Zamorak godsword|Voidwaker|Dragon claws","Bone dagger","Arclight","Osmumten's fang|Ghrazi rapier|Abyssal dagger|Abyssal dagger (p++)|Dragon shortsword","Burning claws|Emberlight","Masori mask (f)|Masori mask|Armadyl helmet|Crystal helm*|Eclipse Moon helm","Dizana's quiver*|Blessed Dizana's quiver|Ava's assembler|Ava's accumulator","Necklace of rupture|Necklace of anguish*|Amulet of fury*","Seeking dragon arrow|Ruby dragon bolts (e)|Diamond ascension bolts (e)|Dragon arrow|Ruby bolts (e)|Seeking amethyst arrow|Amethyst arrow|Atlatl dart","Twisted bow|Ascension crossbows|Dragon hunter crossbow|Zaryte crossbow|Toxic blowpipe*|Bow of Faerdhinen*|Armadyl crossbow|Dragon crossbow|Rune crossbow|Eclipse atlatl","Masori body (f)|Masori body|Armadyl chestplate|Crystal body*|Saradomin d'hide body|Guthix d'hide body|Zamorak d'hide body|Armadyl d'hide body|Bandos d'hide body|Ancient d'hide body|Eclipse Moon chestplate|Black d'hide body","Twisted buckler|Dragonfire ward|Odium ward","Masori chaps (f)|Masori chaps|Armadyl chainskirt|Crystal legs*|Saradomin chaps|Guthix chaps|Zamorak chaps|Armadyl chaps|Bandos chaps|Ancient chaps|Eclipse Moon tassets|Black d'hide chaps","Zaryte vambraces|Barrows gloves","Avernic treads (max)|Pegasian boots","Venator ring","Zaryte crossbow","Tonalztics of Ralos*","Ancestral hat|Virtus mask|Ahrim's hood*|Blue Moon helm|Bloodbark helm|Dagon'hai hat|Mystic hat","Imbued Saradomin cape|Imbued Guthix cape|Imbued Zamorak cape","Occult necklace|Amulet of fury*","Tumeken's shadow|Eye of Ayak|Zorya's tome|Sanguinesti staff|Dragon hunter wand|Trident of the Swamp|Trident of the Seas|Warped sceptre","Ancestral robe top|Virtus robe top|Ahrim's robetop*|Blue Moon chestplate|Bloodbark body|Dagon'hai robe top|Mystic robe top","Elidinis' ward (f)|Tome of Earth|Tome of Fire|Arcane spirit shield|Elidinis' ward|Ancient wyvern shield|Mage's book|Malediction ward|Book of the Dead","Ancestral robe bottom|Virtus robe bottom|Ahrim's robeskirt*|Blue Moon tassets|Bloodbark legs|Dagon'hai robe bottom|Mystic robe bottom","Confliction gauntlets|Tormented bracelet|Barrows gloves","Avernic treads (max)|Eternal boots","Magus ring","Zorya's tome"],"supplies":["Saradomin brew*","Super restore*","Sanfew serum*","Divine super combat potion*|Super combat potion*","Divine ranging potion*|Ranging potion*","Stamina potion*","Antidote++*|Anti-venom*","Anglerfish","Salve amulet(ei)","Dragon pickaxe|Dragon pickaxe (or)|Rune pickaxe","Lockpick","Phoenix necklace","Book of the Dead","Divine rune pouch|Rune pouch","Fire rune","Blood rune","Cosmic rune","Death rune","Earth rune"],"drops":["Dexterous prayer scroll","Arcane prayer scroll","Twisted buckler","Dragon hunter crossbow","Dinh's bulwark","Ancestral hat|Twisted ancestral hat","Ancestral robe top|Twisted ancestral robe top","Ancestral robe bottom|Twisted ancestral robe bottom","Dragon claws","Elder maul","Kodai insignia","Kodai wand","Twisted bow","Olmlet|Puppadile|Tektiny|Enraged Tektiny|Vanguard|Vasa Minirio|Vespina|Flying Vespina","Metamorphic dust","Twisted ancestral colour kit","Torn prayer scroll","Dark relic"]},"TOB":{"name":"Theatre of Blood","gear":["Torva full helm|Oathplate helm|Neitiznot faceguard|Serpentine helm*|Blood Moon helm|Helm of Neitiznot|Void melee helm","Infernal cape|Fire cape","Amulet of rancour|Amulet of torture*|Amulet of blood fury|Amulet of fury*","Seeking dragon arrow|Diamond ascension bolts (e)|Rada's blessing 4|Dragon arrow|Holy blessing|Unholy blessing|Peaceful blessing|Honourable blessing|War blessing|Ancient blessing|Rada's blessing 3|Rada's blessing 2|Seeking amethyst arrow|Amethyst arrow","Scythe of Vitur*|Soulreaper axe|Blade of Saeldor*|Osmumten's fang|Abyssal tentacle*|Noxious halberd|Abyssal whip*","Torva platebody|Oathplate chest|Bandos chestplate|Blood Moon chestplate|Fighter torso|Elite void top","Avernic defender|Dragon defender","Torva platelegs|Oathplate legs|Bandos tassets|Blood Moon tassets|Obsidian platelegs|Elite void robe","Ferocious gloves|Barrows gloves|Void knight gloves","Avernic treads (max)|Primordial boots|Aranea boots|Dragon boots","Ultor ring|Bellator ring|Berserker ring (i)","Dragon claws","Elder maul|Bandos godsword","Crystal halberd*","Dragon warhammer","Voidwaker","Burning claws","Sulphur blades|Dual macuahuitl|Swift blade|Ham joint","Void ranger helm","Dizana's quiver*|Blessed Dizana's quiver|Ava's assembler","Necklace of rupture|Necklace of anguish*","Seeking dragon arrow|Diamond ascension bolts (e)|Rada's blessing 4|Dragon arrow|Holy blessing|Unholy blessing|Peaceful blessing|Honourable blessing|War blessing|Ancient blessing|Rada's blessing 3|Rada's blessing 2|Seeking amethyst arrow|Amethyst arrow","Twisted bow|Ascension crossbows|Toxic blowpipe*","Elite void top|Masori body (f)","Twisted buckler","Elite void robe|Masori chaps (f)","Void knight gloves","Avernic treads (max)","Black chinchompa","Void mage helm","Imbued Saradomin cape|Imbued Guthix cape|Imbued Zamorak cape","Occult necklace","Zorya's tome|Eye of Ayak|Kodai wand|Nightmare staff|Sanguinesti staff|Toxic Staff of the Dead|Trident of the Swamp|Ancient sceptre|Dragon hunter wand|Master wand","Ancestral robe top|Virtus robe top|Elite void top","Elidinis' ward (f)|Elidinis' ward|Book of Darkness","Ancestral robe bottom|Virtus robe bottom|Elite void robe","Confliction gauntlets|Tormented bracelet|Void knight gloves","Avernic treads (max)","Tonalztics of Ralos*"],"supplies":["Saradomin brew*","Super restore*","Divine super combat potion*|Super combat potion*","Ranging potion*|Divine ranging potion*","Anglerfish","Guthix rest*","Salve amulet (e)|Salve amulet(ei)","Saturated heart|Imbued heart","Book of the Dead","Divine rune pouch|Rune pouch","Blood rune","Death rune","Water rune","Soul rune","Cosmic rune","Fire rune","Aether rune","Earth rune","Astral rune","Chaos rune","Dragon dagger(p++)","Insulated boots"],"drops":["Avernic defender hilt","Avernic defender","Ghrazi rapier|Holy ghrazi rapier","Sanguinesti staff (uncharged)|Sanguinesti staff|Holy sanguinesti staff (uncharged)|Holy sanguinesti staff","Justiciar faceguard","Justiciar chestguard","Justiciar legguards","Scythe of Vitur (uncharged)|Scythe of Vitur|Holy Scythe of Vitur (uncharged)|Holy Scythe of Vitur|Sanguine Scythe of Vitur (uncharged)|Sanguine Scythe of Vitur","Lil' Zik|Lil' Maiden|Lil' Bloat|Lil' Nylo|Lil' Sot|Lil' Xarp","Holy ornament kit","Sanguine ornament kit","Sanguine dust","Vial of blood"]},"TOA":{"name":"Tombs of Amascut","gear":["Torva full helm|Neitiznot faceguard|Oathplate helm|Serpentine helm*|Blood Moon helm|Helm of Neitiznot|Eclipse Moon helm|Blue Moon helm","Infernal cape|Fire cape|Ardougne cloak*","Amulet of rancour|Amulet of torture*|Amulet of blood fury|Amulet of fury*|Amulet of glory*","Osmumten's fang*|Keris partisan of amascut|Keris partisan of breaching|Ghrazi rapier|Blade of Saeldor*|Zamorakian hasta|Voidwaker|Abyssal dagger|Abyssal dagger (p++)|Belle's folly|Dragon shortsword|Arkan blade","Torva platebody|Bandos chestplate|Blood Moon chestplate|Fighter torso|Oathplate chest|Eclipse Moon chestplate|Mixed hide top|Blue Moon chestplate|Obsidian platebody","Avernic defender|Dragon defender","Torva platelegs|Bandos tassets|Blood Moon tassets|Oathplate legs|Eclipse Moon tassets|Mixed hide legs|Blue Moon tassets|Obsidian platelegs","Ferocious gloves|Barrows gloves","Avernic treads (max)|Primordial boots|Dragon boots|Aranea boots|Spiked manacles|Mixed hide boots","Lightbearer|Ultor ring|Berserker ring (i)","Voidwaker","Bandos godsword|Elder maul","Burning claws|Bone dagger|Dragon warhammer","Dragon dagger*","Keris partisan of the sun|Keris partisan of corruption|Keris partisan","Masori mask (f)|Masori mask|Crystal helm*|Eclipse Moon helm","Dizana's quiver*|Blessed Dizana's quiver|Ava's assembler|Ava's accumulator","Necklace of rupture|Necklace of anguish*","Seeking dragon arrow|Ruby dragon bolts (e)|Rada's blessing 4|Dragon arrow|Seeking amethyst arrow|Ruby bolts (e)|Amethyst arrow|Atlatl dart","Twisted bow|Ascension crossbows|Zaryte crossbow|Bow of Faerdhinen*|Armadyl crossbow|Dragon crossbow|Eclipse atlatl|Rune crossbow","Masori body (f)|Masori body|Crystal body*|Eclipse Moon chestplate|Mixed hide top|Saradomin d'hide body|Guthix d'hide body|Zamorak d'hide body|Armadyl d'hide body|Bandos d'hide body|Ancient d'hide body|Karil's leathertop*|Black d'hide body","Twisted buckler|Dragonfire ward|Odium ward","Masori chaps (f)|Masori chaps|Crystal legs*|Eclipse Moon tassets|Mixed hide legs|Saradomin chaps|Guthix chaps|Zamorak chaps|Armadyl chaps|Bandos chaps|Ancient chaps|Karil's leatherskirt*|Black d'hide chaps","Zaryte vambraces","Avernic treads (max)","Venator ring|Lightbearer","Zaryte crossbow","Armadyl crossbow","Toxic blowpipe*","Black chinchompa","Ancestral hat|Virtus mask|Ahrim's hood*|Blue Moon helm","Imbued Saradomin cape|Imbued Guthix cape|Imbued Zamorak cape","Occult necklace","Tumeken's shadow|Eye of Ayak|Zorya's tome|Sanguinesti staff|Trident of the Swamp|Trident of the Seas|Accursed sceptre*|Warped sceptre","Ancestral robe top|Virtus robe top|Ahrim's robetop*|Blue Moon chestplate|Dagon'hai robe top|Infinity top|Bloodbark body|Mystic robe top","Elidinis' ward (f)|Arcane spirit shield|Elidinis' ward|Malediction ward|Ancient wyvern shield|Mage's book|Book of the Dead","Ancestral robe bottom|Virtus robe bottom|Ahrim's robeskirt*|Blue Moon tassets|Dagon'hai robe bottom|Infinity bottoms|Bloodbark legs|Mystic robe bottom","Confliction gauntlets|Tormented bracelet|Barrows gloves","Avernic treads (max)|Eternal boots","Magus ring|Lightbearer|Seers ring (i)","Eye of Ayak|Zorya's tome","Seercull"],"supplies":["Saradomin brew*","Super restore*","Sanfew serum*","Divine super combat potion*|Super combat potion*","Ranging potion*|Divine ranging potion*","Antidote++*|Anti-venom*","Inquisitor's mace","Book of the Dead","Divine rune pouch|Rune pouch","Fire rune","Blood rune","Cosmic rune","Aether rune","Death rune"],"drops":["Osmumten's fang|Osmumten's fang (or)","Lightbearer","Elidinis' ward|Elidinis' ward (f)|Elidinis' ward (or)","Masori mask|Masori mask (f)","Masori body|Masori body (f)","Masori chaps|Masori chaps (f)","Tumeken's shadow (uncharged)|Tumeken's shadow","Tumeken's guardian|Tumeken's damaged guardian|Elidinis' guardian|Elidinis' damaged guardian|Akkhito|Babi|Kephriti|Zebo","Thread of Elidinis","Eye of the Corruptor","Jewel of the Sun","Breach of the Scarab","Jewel of Amascut","Keris partisan of corruption","Keris partisan of the sun","Keris partisan of breaching","Keris partisan of amascut","Masori crafting kit","Menaphite ornament kit","Remnant of Akkha","Remnant of Ba-Ba","Remnant of Kephri","Remnant of Zebak","Ancient remnant","Cursed phalanx","Cache of runes","Fossilised dung","Blood essence"]}};
 const PRESET_NAMES = { MAIN: "Main / PvM", IRONMAN: "Ironman", SKILLER: "Skiller", SIMPLE: "Simple (4 tabs)" };            // [{n: 1..9 (0 = main tab, always last), items: [{id, k}]}]
 let picked = new Set();   // item keys
 let anchor = null;        // {t, i} for shift+click
@@ -131,11 +157,17 @@ function parse(text) {
   const known = new Set();
   const found = [];
   let cur = own;
+  let slots = "";
   let preset = null;
   let seen = new Set();
   for (const raw of text.split(/[|\r\n]+/)) {
     const part = raw.trim();
     if (!part || /^nbo1$/i.test(part)) continue;
+    const sm = part.match(/^s:([a-z.]*)$/i);
+    if (sm) {
+      slots = sm[1];
+      continue;
+    }
     const pm = part.match(/^p:(\w+)$/i);
     if (pm) {
       preset = { key: pm[1].toUpperCase(), tabs: [] };
@@ -178,7 +210,10 @@ function parse(text) {
     if (!main) main = { n: 0, items: [] };
     return [...rest, main];
   };
+  const slotMap = new Map();
+  flat.forEach((id, i) => { if (slots[i] && slots[i] !== ".") slotMap.set(id, slots[i]); });
   return {
+    slots: slotMap,
     tabs: ordered(own),
     presets: found.map(p => ({ key: p.key, tabs: ordered(p.tabs).map(t => ({ n: t.n, ids: t.items })) }))
   };
@@ -205,7 +240,153 @@ function changed() {
   let n = 0;
   for (const t of tabs) if (t.n !== 0) t.n = ++n;
   $("output").value = code();
+  tabChoices($("foundTo"));
+  tabChoices($("bossTo"));
   render();
+}
+
+// A select of where to put items: a new tab, or one of the tabs now.
+function tabChoices(sel) {
+  const had = sel.value;
+  sel.innerHTML = "";
+  sel.appendChild(Object.assign(document.createElement("option"), { value: "new", textContent: "a new tab" }));
+  tabs.forEach(t => sel.appendChild(Object.assign(document.createElement("option"),
+    { value: String(t.n), textContent: t.n === 0 ? "the main tab" : "tab " + t.n })));
+  if ([...sel.options].some(o => o.value === had)) sel.value = had;
+}
+
+// The tab index items go to for a choice ("new" makes one before the main tab); -1 when the bank has 9 tabs.
+function tabFor(choice) {
+  if (choice !== "new") return tabs.findIndex(t => String(t.n) === choice);
+  if (tabs.length > 9) return -1;
+  tabs.splice(tabs.length - 1, 0, { n: 99, items: [] });
+  return tabs.length - 2;
+}
+
+// Moves the items (by key) to the end of the chosen tab, in the order given. False when there is no room for a tab.
+function moveTo(list, choice) {
+  snapshot();
+  const ti = tabFor(choice);
+  if (ti < 0) { undo.pop(); $("msg").textContent = "The bank has 9 tabs at most: pick a tab instead"; return false; }
+  const target = tabs[ti];
+  const moving = new Set(list.map(x => x.k));
+  for (const t of tabs) t.items = t.items.filter(x => !moving.has(x.k));
+  target.items.push(...list);
+  picked = new Set();
+  changed();
+  return true;
+}
+
+// ---- line up sets ----------------------------------------------------------------------------------------------
+
+// The set an armour piece belongs to, as the script names it: the first word ("Rune platebody" -> "rune"), two for
+// hides and moons ("Blue d'hide body" -> "blue d'hide"), a trim or colour in brackets keeps its own set.
+function setName(n) {
+  n = n.trim();
+  let variant = "";
+  const open = n.lastIndexOf("(");
+  if (n.endsWith(")") && open > 0) { variant = " " + n.slice(open); n = n.slice(0, open).trim(); }
+  const words = n.split(" ");
+  let set = words[0];
+  if (words.length > 2 && /^(d'hide|dragonhide|moon|chaos)$/i.test(words[1])) set += " " + words[1];
+  return (set + variant).toLowerCase();
+}
+
+// In each tab given: the full sets (3+ pieces) side by side from the row the first one is on, a set a column and a
+// row a slot; a set or block too short of other items to fill its gaps goes set by set after them.
+function lineUpSets(list) {
+  if (!slotOf.size) { $("msg").textContent = "This code has no item slots: run Copy my bank with the newest script"; return; }
+  snapshot();
+  let lined = 0;
+  let found = 0;
+  let short = null;
+  for (const ti of list) {
+    const items = tabs[ti].items;
+    const sets = new Map();
+    items.forEach((x, i) => {
+      const sl = slotOf.get(x.id);
+      if (!SET_ROWS.includes(sl)) return;
+      const key = setName(name(x.id));
+      let set = sets.get(key);
+      if (!set) sets.set(key, set = { first: i, pieces: new Map() });
+      if (!set.pieces.has(sl)) set.pieces.set(sl, x);
+    });
+    let rest = [...sets.values()].filter(s => s.pieces.size >= 3).sort((a, b) => a.first - b.first);
+    if (!rest.length) continue;
+    found += rest.length;
+    const start = Math.floor(rest[0].first / 8) * 8;
+    const used = new Set();
+    for (const set of rest) for (const x of set.pieces.values()) used.add(x.k);
+    const pool = items.slice(start).filter(x => !used.has(x.k));
+    const out = [];
+    while (rest.length) {
+      let block = rest.slice(0, 8);
+      let rows = [];
+      while (block.length) {
+        rows = SET_ROWS.filter(r => block.some(set => set.pieces.has(r)));
+        const pieces = block.reduce((n, set) => n + set.pieces.size, 0);
+        if (rows.length * 8 - pieces <= pool.length) break;
+        // too few other items for the gaps: the set with the fewest pieces waits
+        let w = 0;
+        block.forEach((set, i) => { if (set.pieces.size <= block[w].pieces.size) w = i; });
+        block.splice(w, 1);
+      }
+      if (!block.length) {
+        const set = rest[0];
+        const need = SET_ROWS.filter(r => set.pieces.has(r)).length * 8 - set.pieces.size;
+        if (!short || need - pool.length < short.need - short.have) short = { need, have: pool.length };
+        break;
+      }
+      for (const r of rows) for (let c = 0; c < 8; c++) {
+        const x = c < block.length ? block[c].pieces.get(r) : null;
+        out.push(x || pool.shift());
+      }
+      lined += block.length;
+      rest = rest.filter(set => !block.includes(set));
+    }
+    for (const set of rest) for (const r of SET_ROWS) if (set.pieces.has(r)) out.push(set.pieces.get(r));
+    tabs[ti].items = [...items.slice(0, start), ...out, ...pool];
+  }
+  changed();
+  $("msg").textContent = !found ? "No full sets (3 or more pieces of one set) in " + (list.length > 1 ? "any tab" : "this tab")
+    : "Lined up " + lined + " of " + found + " sets" + (short ? ". The bank has no gaps, so a set column needs the tab's "
+      + "other items around it: the next set needs " + short.need + " and its tab has " + short.have
+      + ". Put more items in that tab (weapons, jewellery, supplies) and press it again; the rest went set by set" : "");
+  if (undo[undo.length - 1] === JSON.stringify(tabs)) undo.pop();
+}
+
+// ---- boss tabs -------------------------------------------------------------------------------------------------
+
+// A line of names, best first; "*" stands for any text.
+function patterns(line) {
+  return line.split("|").map(p => {
+    const t = p.trim().toLowerCase();
+    if (!t.includes("*")) return n => n === t;
+    const re = new RegExp("^" + t.split("*").map(x => x.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*") + "$");
+    return n => re.test(n);
+  });
+}
+
+function makeBossTab() {
+  const b = BOSSES[$("boss").value];
+  if (!b) return;
+  const lines = [...($("bGear").checked ? b.gear : []), ...($("bSupplies").checked ? b.supplies : []),
+    ...($("bDrops").checked ? b.drops : [])];
+  const all = [];
+  for (const t of tabs) for (const x of t.items) all.push(x);
+  const taken = new Set();
+  const list = [];
+  for (const line of lines) for (const test of patterns(line)) for (const x of all) {
+    if (!taken.has(x.k) && test(name(x.id).toLowerCase())) { taken.add(x.k); list.push(x); }
+  }
+  if (!list.length) { $("msg").textContent = "You have nothing for " + b.name + " in this bank"; return; }
+  if (moveTo(list, $("bossTo").value)) $("msg").textContent = b.name + ": " + list.length + " items gathered";
+}
+
+function showBosses() {
+  const sel = $("boss");
+  for (const [key, b] of Object.entries(BOSSES)) sel.appendChild(Object.assign(document.createElement("option"), { value: key, textContent: b.name }));
+  sel.disabled = $("makeBoss").disabled = !sel.options.length;
 }
 
 function name(id) { return names[id] || ("Item " + id); }
@@ -245,6 +426,7 @@ function render() {
     const ph = t.items.filter(x => x.ph).length;
     head.innerHTML = "<span>" + label + "</span><span class='count'>" + (t.items.length - ph) + " items"
       + (ph ? ", " + ph + " placeholders" : "") + "</span><span class='fill'></span>";
+    head.appendChild(button("⊞", "Line up the full sets in this tab, one set a column", () => lineUpSets([ti]), !slotOf.size));
     head.appendChild(button("⇅", "Order this tab like the ready-made layout picked on the left", () => orderLike(ti), !presets.length));
     if (t.n !== 0) {
       head.appendChild(button("↑", "Move this tab up", () => moveTab(ti, -1), ti === 0));
@@ -502,6 +684,7 @@ function load(text) {
   tabs = read.tabs;
   // a code's layouts are made for its own bank: a code without them leaves none
   presets = read.presets;
+  slotOf = read.slots;
   showPresets();
   picked = new Set();
   undo = [];
@@ -519,6 +702,15 @@ $("copy").onclick = async () => {
 };
 $("del").onclick = deletePlaceholders;
 $("usePreset").onclick = usePreset;
+$("makeBoss").onclick = makeBossTab;
+$("setsAll").onclick = () => lineUpSets(tabs.map((t, i) => i).filter(i => tabs[i].n !== 0));
+$("moveFoundBtn").onclick = () => {
+  const q = $("find").value.trim().toLowerCase();
+  const list = [];
+  for (const t of tabs) for (const x of t.items) if (matches(x.id, q)) list.push(x);
+  if (!list.length) { $("msg").textContent = "Type a name above first: nothing in the bank matches"; return; }
+  if (moveTo(list, $("foundTo").value)) $("msg").textContent = "Moved " + list.length + " items";
+};
 $("undo").onclick = () => {
   if (!undo.length) return;
   tabs = JSON.parse(undo.pop());
@@ -549,6 +741,7 @@ window.addEventListener("beforeunload", e => {
   if (tabs.some(t => t.items.length)) { e.preventDefault(); e.returnValue = ""; }
 });
 tabs = [{ n: 0, items: [] }];
+showBosses();
 showPresets();
 changed();
 </script>

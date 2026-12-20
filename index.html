@@ -500,9 +500,8 @@ function showPresets() {
 function load(text) {
   const read = parse(text);
   tabs = read.tabs;
-  if (read.presets.length) {
-    presets = read.presets;
-  }
+  // a code's layouts are made for its own bank: a code without them leaves none
+  presets = read.presets;
   showPresets();
   picked = new Set();
   undo = [];

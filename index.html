@@ -90,6 +90,8 @@
       <textarea id="output" readonly></textarea>
       <button id="copy">Copy code</button> <button id="undo">Undo</button> <button id="del" title="Take the picked placeholders out (Delete)">Delete placeholder</button>
       <div id="msg"></div>
+      <div class="muted">Nothing is saved: your bank stays in this page only and is gone when you close or reload it,
+        so copy the code before you leave.</div>
       <div class="muted">The bank has no gaps: items close up like they do in game. The script keeps the main tab's
         order as it is. Items you get later, which aren't in this list, go after the listed ones in the tab with the most of their kind.
         A placeholder takes no slot in game (the script can't make real placeholders): the bank closes up, and the item
@@ -106,11 +108,9 @@
 "use strict";
 const ICON = id => "https://static.runelite.net/cache/item/icon/" + id + ".png";
 const ICON2 = id => "https://chisel.weirdgloop.org/static/img/osrs-sprite/" + id + ".png";
-const SAVE = "nbo-bank-sim";
 let names = {};
 let tabs = [];
 let presets = [];         // [{key, tabs: [{n, ids: [id]}]}]: the script's ready-made layouts for this bank
-const PRESET_SAVE = "nbo-bank-sim-presets";
 const PRESET_NAMES = { MAIN: "Main / PvM", IRONMAN: "Ironman", SKILLER: "Skiller", SIMPLE: "Simple (4 tabs)" };            // [{n: 1..9 (0 = main tab, always last), items: [{id, k}]}]
 let picked = new Set();   // item keys
 let anchor = null;        // {t, i} for shift+click
@@ -204,7 +204,6 @@ function changed() {
   let n = 0;
   for (const t of tabs) if (t.n !== 0) t.n = ++n;
   $("output").value = code();
-  localStorage.setItem(SAVE, $("output").value);
   render();
 }
 
@@ -500,7 +499,6 @@ function load(text) {
   tabs = read.tabs;
   if (read.presets.length) {
     presets = read.presets;
-    localStorage.setItem(PRESET_SAVE, JSON.stringify(presets));
   }
   showPresets();
   picked = new Set();
@@ -542,14 +540,15 @@ newtab.addEventListener("drop", e => {
 
 fetch("https://static.runelite.net/cache/item/names.json")
   .then(r => r.json()).then(j => { names = j; render(); }).catch(() => {});
-const fromLink = decodeURIComponent(location.hash.slice(1));
-const saved = /^NBO1/i.test(fromLink) ? fromLink : localStorage.getItem(SAVE);
-window.addEventListener("hashchange", () => {
-  const code = decodeURIComponent(location.hash.slice(1));
-  if (/^NBO1/i.test(code)) { $("input").value = code; load(code); }
+// Nothing is kept: the bank lives in this page only, and is gone when it is closed or reloaded. What older versions
+// of this page saved in the browser is removed.
+try { localStorage.removeItem("nbo-bank-sim"); localStorage.removeItem("nbo-bank-sim-presets"); } catch (e) { }
+window.addEventListener("beforeunload", e => {
+  if (tabs.some(t => t.items.length)) { e.preventDefault(); e.returnValue = ""; }
 });
-try { presets = JSON.parse(localStorage.getItem(PRESET_SAVE) || "[]"); } catch (e) { presets = []; }
-if (saved) { $("input").value = saved; load(saved); } else { tabs = [{ n: 0, items: [] }]; showPresets(); changed(); }
+tabs = [{ n: 0, items: [] }];
+showPresets();
+changed();
 </script>
 </body>
 </html>

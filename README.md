@@ -16,7 +16,7 @@ See your OSRS bank tab by tab, arrange it by dragging, and let nickyBankOrganize
      **Use it** lays out the whole bank, and **⇅** on a tab orders just that tab like the picked layout.
    - Gear you don't have yet: search for it under **Find an item** and drag it in as a placeholder (faded). It keeps
      its spot for when you get it. Pick placeholders and press Delete to take them out.
-   - **Undo** (Ctrl+Z) goes back a step. Your work is saved in your browser.
+   - **Undo** (Ctrl+Z) goes back a step. Nothing is saved: closing or reloading the page clears it, so copy the code before you leave.
 3. **Step 3, in the script:** press **Copy code** in the sim, paste it into **Paste a code** (under Steps), turn on
    **Sort the bank** and run.
 
@@ -24,4 +24,4 @@ Notes: the bank has no gaps in game, so items close up and a placeholder takes n
 script leaves the main tab's order as it is. Items you get later go after the listed ones, in the tab with the most of
 their kind.
 
-Item icons and names come from the RuneLite item cache (static.runelite.net). Everything else runs in your browser.
+Nothing you paste is saved or sent anywhere: the page has no server and keeps nothing in your browser. Item names come from the RuneLite item cache (static.runelite.net) as one list for every item, and each icon is loaded from there by its item id.

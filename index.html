@@ -46,6 +46,8 @@
   #add:empty { display: none; }
   .cell.before::before, .cell.after::after { content: ""; position: absolute; top: 2px; bottom: 2px; width: 3px; background: var(--pick); }
   .cell.before::before { left: -2px; } .cell.after::after { right: -2px; }
+  #mode { margin-bottom: 6px; }
+  #mode button.on { background: #8a6d1f; border-color: var(--pick); }
   .cell.swap { outline: 2px solid var(--pick); outline-offset: -2px; background: rgba(255, 255, 0, .2); }
   .newtab { border: 1px dashed var(--line); padding: 10px; text-align: center; color: var(--soft); }
   .muted { color: #9a8b70; font-size: 12px; }
@@ -61,8 +63,9 @@
     <li><b>Step 1</b>, in the script's settings: turn on <b>Copy my bank</b> (under Steps) and run it once.</li>
     <li><b>Step 2</b>: copy the <b>Bank code</b> (under Steps), paste it here and press Load. Then arrange it:
       <ul>
-        <li>Drag an item onto another and the two <b>swap places</b>; nothing else moves. Click to pick one, Ctrl+click
-          to pick more, Shift+click to pick a run: dragging a picked item swaps all of them with the items from there on.
+        <li>Drag an item onto another and the two <b>swap places</b>; nothing else moves. For the game's other way, press
+          <b>Insert</b> above the bank: the item goes in between, where the line shows, and the rest move along one.
+          Click to pick one, Ctrl+click to pick more, Shift+click to pick a run: dragging a picked item moves all of them.
           Drop on a tab button, or on the empty space after a tab's last item, to put them at the end of that tab.</li>
         <li>Start from a <b>ready-made layout</b> (Main, Ironman, Skiller, Simple), made from your own bank, or press
           ⇅ on a tab to order just that tab like the layout picked.</li>
@@ -142,6 +145,9 @@
     </div>
   </div>
   <div id="bank" class="panel">
+    <div id="mode">Drag mode: <button id="modeSwap" class="on" title="Drop an item on another: the two swap places">Swap</button>
+      <button id="modeInsert" title="Drop an item between two others: the items after it move along one">Insert</button>
+      <span class="muted" id="modeNote">Swap: the two items trade places, nothing else moves</span></div>
     <div id="strip"></div>
     <div id="tabs"></div>
     <div class="newtab" id="newtab">Drop items here to make a new tab</div>
@@ -162,6 +168,7 @@ const PRESET_NAMES = { MAIN: "Main / PvM", IRONMAN: "Ironman", SKILLER: "Skiller
 let picked = new Set();   // item keys
 let anchor = null;        // {t, i} for shift+click
 let dragging = null;      // [item] being dragged
+let insertMode = false;   // like the game's bank: Swap (default) or Insert
 let undo = [];
 let nextKey = 1;
 
@@ -663,7 +670,7 @@ function cell(it, ti, i, q) {
     e.preventDefault();
     e.stopPropagation();
     clearMarks();
-    if (isNew(dragging)) { c.classList.add(after(e, c) ? "after" : "before"); return; }
+    if (insertMode || isNew(dragging)) { c.classList.add(after(e, c) ? "after" : "before"); return; }
     for (const x of swapTargets(dragging, ti, i)) c.parentNode.children[x].classList.add("swap");
   };
   c.ondragleave = clearMarks;
@@ -671,7 +678,7 @@ function cell(it, ti, i, q) {
     if (!dragging) return;
     e.preventDefault();
     e.stopPropagation();
-    if (isNew(dragging)) move(dragging, ti, i + (after(e, c) ? 1 : 0));
+    if (insertMode || isNew(dragging)) move(dragging, ti, i + (after(e, c) ? 1 : 0));
     else swap(dragging, ti, i);
   };
   return c;
@@ -1044,6 +1051,16 @@ $("moveFoundBtn").onclick = () => {
   if (!list.length) { $("msg").textContent = "Type a name above first: nothing in the bank matches"; return; }
   if (moveTo(list, $("foundTo").value)) $("msg").textContent = "Moved " + list.length + " items";
 };
+function setMode(insert) {
+  insertMode = insert;
+  $("modeSwap").classList.toggle("on", !insert);
+  $("modeInsert").classList.toggle("on", insert);
+  $("modeNote").textContent = insert
+    ? "Insert: the item goes where the line shows and the items after it move along one"
+    : "Swap: the two items trade places, nothing else moves";
+}
+$("modeSwap").onclick = () => setMode(false);
+$("modeInsert").onclick = () => setMode(true);
 $("undo").onclick = () => {
   if (!undo.length) return;
   tabs = JSON.parse(undo.pop());

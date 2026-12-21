@@ -14,6 +14,11 @@ See your OSRS bank tab by tab, arrange it by dragging, and let nickyBankOrganize
      bottom to make a new tab.
    - **Ready-made layouts** (Main / PvM, Ironman, Skiller, Simple) are made by the script from your own bank:
      **Use it** lays out the whole bank, and **⇅** on a tab orders just that tab like the picked layout.
+   - **Copy another player's layout** from RuneLite's [Bank Templates](https://runelite.net/plugin-hub/show/bank-templates)
+     plugin (by Spryt): in its side panel open **Browse**, import a layout, right-click it under **My templates**, press
+     **Copy as JSON**, paste it under **Copy a layout from Bank Templates** and press **Use template**. Your items go in
+     the spots the layout gives them (another version of an item counts: a recolour, a charge, a dose), and what the
+     layout doesn't have goes to the tab with items like it. Pasted with no bank loaded, it shows as placeholders.
    - **Line up sets**: ⊞ on a tab (or Every tab) puts full sets side by side, one set a column: helms, bodies, legs,
      shields, gloves and boots each in their own row. The bank has no gaps, so the tab's other items fill the empty
      cells; a tab with too few of them says how many it needs.
@@ -36,4 +41,4 @@ Notes: the bank has no gaps in game, so items close up and a placeholder takes n
 script leaves the main tab's order as it is. Items you get later go after the listed ones, in the tab with the most of
 their kind.
 
-Nothing you paste is saved or sent anywhere: the page has no server and keeps nothing in your browser. Item names come from the RuneLite item cache (static.runelite.net) as one list for every item, and each icon is loaded from there by its item id. Prices (only when you press gp) are the OSRS Wiki's full price list, the same for everyone.
+Nothing you paste is saved or sent anywhere: the page has no server and keeps nothing in your browser. Item names come from the RuneLite item cache (static.runelite.net) as one list for every item, and each icon is loaded from there by its item id. Prices (only when you press gp) are the OSRS Wiki's full price list, the same for everyone. Item versions (only when you use a template) come from RuneLite's list on GitHub, also one list for every item.

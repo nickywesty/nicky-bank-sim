@@ -21,6 +21,7 @@
   ul { margin: 2px 0; padding-left: 18px; }
   .row { margin: 4px 0; }
   label { margin-right: 8px; }
+  a { color: #ffb84d; }
   input[type=search] { width: 100%; padding: 4px; background: #1d1912; color: #fff; border: 1px solid #000; }
   #bank { width: calc(8 * 46px + 40px); min-width: 420px; }
   #strip { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: 8px; position: sticky; top: 8px; background: var(--bank); z-index: 2; padding: 4px 0; }
@@ -63,6 +64,8 @@
           moves all of them. Drop on a tab button to put them at the end of that tab.</li>
         <li>Start from a <b>ready-made layout</b> (Main, Ironman, Skiller, Simple), made from your own bank, or press
           ⇅ on a tab to order just that tab like the layout picked.</li>
+        <li><b>Copy another player's layout</b> from RuneLite's <b>Bank Templates</b> plugin: paste the template on the left and
+          your own items are laid out like it.</li>
         <li><b>Line up sets</b> (⊞ on a tab) puts full sets side by side, one set a column. <b>Boss tab</b> gathers
           your gear, supplies and drops for a boss into one tab. <b>Find an item</b> can move everything it finds to a tab.</li>
         <li>Each tab's buttons: <b>gp</b> sorts by GE price, <b>⚗</b> puts every dose or charge together, <b>◌</b> turns
@@ -85,6 +88,18 @@
       <b>Ready-made layouts</b>
       <select id="preset"></select> <button id="usePreset">Use it</button>
       <div class="muted" id="presetNote"></div>
+    </div>
+    <div class="panel">
+      <b>Copy a layout from Bank Templates</b>
+      <div class="muted">Players share bank layouts in RuneLite's
+        <a href="https://runelite.net/plugin-hub/show/bank-templates" target="_blank" rel="noopener noreferrer">Bank Templates</a> plugin.
+        In its side panel: open <b>Browse</b>, import a layout you like, right-click it under <b>My templates</b>, press
+        <b>Copy as JSON</b> and paste it here.</div>
+      <textarea id="template" placeholder='{ "format": "bank-templates/1", ... }'></textarea>
+      <div class="row"><label><input type="checkbox" id="tColumns" checked> Keep its columns: my other items fill the spots of what I don't have</label></div>
+      <div class="row"><label><input type="checkbox" id="tPlan"> Show what I don't have as placeholders</label></div>
+      <button id="useTemplate">Use template</button>
+      <div id="tNote" class="warn"></div>
     </div>
     <div class="panel">
       <b>Find an item</b>
@@ -781,6 +796,161 @@ function orderLike(ti) {
   $("msg").textContent = "Ordered like " + (PRESET_NAMES[$("preset").value] || $("preset").value);
 }
 
+// ---- layouts from RuneLite's Bank Templates plugin ("Copy as JSON") ------------------------------------------------
+
+let kinds = null;   // item id -> its group in RuneLite's list of item variants (recolours, charges, doses)
+
+async function loadKinds() {
+  if (kinds) return kinds;
+  try {
+    const all = await fetch("https://raw.githubusercontent.com/runelite/runelite/master/runelite-client/src/main/resources/item_variations.json")
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+    kinds = new Map();
+    Object.values(all).forEach((ids, g) => ids.forEach(id => { if (!kinds.has(id)) kinds.set(id, g); }));
+  } catch (e) { return new Map(); }   // without it only the same item or name matches; asked again next time
+  return kinds;
+}
+
+// A template's text as {name, tabs: [{n, slots: [id, or 0 for an empty slot]}]}, numbered tabs first, the main tab last.
+// An item in more than one tab stays in the first. Throws an Error with a message to show.
+function readTemplate(text) {
+  if (/^\s*nbo1\b/i.test(text)) throw new Error("That is a Bank code: paste it in the box at the top and press Load");
+  let t;
+  try { t = JSON.parse(text); } catch (e) { throw new Error("That is not a template. In Bank Templates right-click the layout and press Copy as JSON"); }
+  if (!t || !Array.isArray(t.tabs)) throw new Error("That template has no tabs");
+  const byName = new Map();
+  for (const id in names) { const n = (names[id] || "").toLowerCase(); if (n && !byName.has(n)) byName.set(n, +id); }
+  const slotId = s => {
+    if (s && typeof s === "object") s = s.id != null ? s.id : s.name;
+    const m = String(s == null ? "" : s).trim().match(/^(\d+)(?=$|[:\s])/);
+    const id = m ? +m[1] : typeof s === "string" ? byName.get(s.trim().toLowerCase()) || 0 : 0;
+    return id === 20594 || id > 2000000 ? 0 : id;   // 20594: a bank filler
+  };
+  const read = [];
+  for (const x of t.tabs) {
+    const n = x ? +x.tab : NaN;
+    const slots = x && (x.slots || x.layout);
+    if (!(n >= 0 && n <= 9) || !Array.isArray(slots) || read.some(y => y.n === n)) continue;
+    read.push({ n, slots: slots.slice(0, 4096).map(slotId) });
+  }
+  read.sort((a, b) => (a.n || 99) - (b.n || 99));
+  // the script leaves the main tab's order alone: a layout of only a main tab becomes tab 1
+  if (read.length === 1 && read[0].n === 0) read[0].n = 1;
+  const seen = new Set();
+  for (const x of read) x.slots = x.slots.map(id => id && !seen.has(id) && seen.add(id) ? id : 0);
+  if (!seen.size) throw new Error("That template has no items in it");
+  return { name: String(t.name || "the template").slice(0, 40), tabs: read, count: seen.size };
+}
+
+// Which of your items goes in each of the template's spots: the same item, else one of the same name, else another
+// version of it (a recolour, a charge, a dose). Map of template id -> item.
+function matchTemplate(tpl, own, kindOf) {
+  const recolour = n => n.replace(/^(golden|radiant|sanguine|twisted) /, "");
+  const keys = [id => id, id => names[id] ? name(id).toLowerCase() : null, id => kindOf.has(id) ? kindOf.get(id) : null,
+    id => names[id] ? recolour(name(id).toLowerCase()) : null];
+  const got = new Map();
+  const used = new Set();
+  for (const key of keys) {
+    const pool = new Map();
+    for (const x of own) {
+      const k = used.has(x.k) ? null : key(x.id);
+      if (k === null) continue;
+      if (!pool.has(k)) pool.set(k, []);
+      pool.get(k).push(x);
+    }
+    for (const t of tpl.tabs) for (const id of t.slots) {
+      if (!id || got.has(id)) continue;
+      const list = pool.get(key(id));
+      if (list && list.length) { const x = list.shift(); got.set(id, x); used.add(x.k); }
+    }
+  }
+  return got;
+}
+
+// The tab (index in the template) for each of your items the template does not have: where another version of it went,
+// else where most of its neighbours in the script's own layout went, else its neighbours in your bank now; -1 for none.
+function homesFor(rest, homeOf, kindOf) {
+  const byKind = new Map();
+  for (const t of tabs) for (const x of t.items) if (homeOf.has(x.k) && kindOf.has(x.id)) byKind.set(kindOf.get(x.id), homeOf.get(x.k));
+  const homeOfId = new Map();
+  for (const t of tabs) for (const x of t.items) if (homeOf.has(x.k)) homeOfId.set(x.id, homeOf.get(x.k));
+  const main = presetIds("MAIN") || (presets[0] && presets[0].tabs) || [];
+  const lists = [main.map(t => t.ids), tabs.map(t => t.items.map(x => x.id))];
+  return rest.map(x => {
+    if (kindOf.has(x.id) && byKind.has(kindOf.get(x.id))) return byKind.get(kindOf.get(x.id));
+    for (const ls of lists) {
+      const ids = ls.find(l => l.includes(x.id));
+      if (!ids) continue;
+      const at = ids.indexOf(x.id);
+      const votes = new Map();
+      for (let d = 1, n = 0; d < ids.length && n < 9; d++) for (const id of [ids[at - d], ids[at + d]]) {
+        if (id === undefined || !homeOfId.has(id)) continue;
+        const h = homeOfId.get(id);
+        votes.set(h, (votes.get(h) || 0) + 1);
+        n++;
+      }
+      let best = -1;
+      for (const [h, v] of votes) if (best < 0 || v > votes.get(best)) best = h;
+      if (best >= 0) return best;
+    }
+    return -1;
+  });
+}
+
+// A tab's spots (an item, or null for one you have nothing for) closed up the way the bank does, with the columns kept:
+// a row at least half yours stays as it is, its gaps filled by the items of thinner rows above it, then by the extra ones,
+// then by the last items of the tab.
+function closeUp(spots, extra, columns) {
+  if (!columns) return [...spots.filter(x => x), ...extra];
+  const out = [];
+  const loose = [];
+  const spare = [...extra];
+  spots = [...spots];
+  for (let i = 0; i < spots.length; i += 8) {
+    const row = spots.slice(i, i + 8);
+    const mine = row.filter(x => x);
+    if (mine.length * 2 < row.length) { loose.push(...mine); continue; }
+    while (loose.length >= 8) out.push(...loose.splice(0, 8));
+    for (const x of row) {
+      let y = x || loose.shift() || spare.shift();
+      while (!y && spots.length > i + 8) y = spots.pop();
+      if (y) out.push(y);
+    }
+  }
+  return [...out, ...loose, ...spare];
+}
+
+async function useTemplate() {
+  let tpl;
+  if (!$("template").value.trim()) { $("msg").textContent = $("tNote").textContent = "Paste a template from Bank Templates first"; return; }
+  if (!Object.keys(names).length) { $("msg").textContent = $("tNote").textContent = "Item names are still loading, try again in a moment"; return; }
+  try { tpl = readTemplate($("template").value); } catch (e) { $("msg").textContent = $("tNote").textContent = e.message; return; }
+  const kindOf = await loadKinds();
+  snapshot();
+  // what an earlier template put in as placeholders goes; yours stay
+  for (const t of tabs) t.items = t.items.filter(x => !x.tpl);
+  const own = tabs.flatMap(t => t.items);
+  const plan = $("tPlan").checked || !own.length;
+  const got = matchTemplate(tpl, own, kindOf);
+  const homeOf = new Map();
+  tpl.tabs.forEach((t, ti) => t.slots.forEach(id => { if (got.has(id)) homeOf.set(got.get(id).k, ti); }));
+  const rest = own.filter(x => !homeOf.has(x.k));
+  const extra = tpl.tabs.map(() => []);
+  const toMain = [];
+  homesFor(rest, homeOf, kindOf).forEach((h, i) => (h < 0 ? toMain : extra[h]).push(rest[i]));
+  const next = tpl.tabs.map((t, ti) => ({ n: t.n, items: closeUp(
+    t.slots.map(id => got.get(id) || (id && plan ? Object.assign(item(id, true), { tpl: true }) : null)), extra[ti], $("tColumns").checked) }));
+  if (!next.some(t => t.n === 0)) next.push({ n: 0, items: [] });
+  next[next.length - 1].items.push(...toMain);
+  tabs = next.filter(t => t.n === 0 || t.items.length);
+  picked = new Set();
+  changed();
+  $("msg").textContent = $("tNote").textContent = !own.length
+    ? "Showing \"" + tpl.name + "\" as placeholders. Load your Bank code, then press Use template again to lay out your own bank."
+    : "Laid out like \"" + tpl.name + "\": you have " + got.size + " of its " + tpl.count + " items"
+      + (rest.length ? ", and your other " + rest.length + " went to the tabs with items like them" : "") + ". Undo goes back.";
+}
+
 function showPresets() {
   const sel = $("preset");
   const had = sel.value;
@@ -809,7 +979,11 @@ function load(text) {
   $("msg").textContent = n ? "Loaded " + n + " items in " + (tabs.length - 1) + " tabs" : "No items in that code";
 }
 
-$("load").onclick = () => load($("input").value);
+$("load").onclick = () => {
+  if ($("input").value.trim().startsWith("{")) { $("msg").textContent = "That is a template: paste it under Copy a layout from Bank Templates"; return; }
+  load($("input").value);
+};
+$("useTemplate").onclick = useTemplate;
 $("find").oninput = render;
 $("copy").onclick = async () => {
   $("output").select();

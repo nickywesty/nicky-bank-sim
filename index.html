@@ -46,6 +46,7 @@
   #add:empty { display: none; }
   .cell.before::before, .cell.after::after { content: ""; position: absolute; top: 2px; bottom: 2px; width: 3px; background: var(--pick); }
   .cell.before::before { left: -2px; } .cell.after::after { right: -2px; }
+  .cell.swap { outline: 2px solid var(--pick); outline-offset: -2px; background: rgba(255, 255, 0, .2); }
   .newtab { border: 1px dashed var(--line); padding: 10px; text-align: center; color: var(--soft); }
   .muted { color: #9a8b70; font-size: 12px; }
   #msg { min-height: 18px; color: var(--text); }
@@ -60,8 +61,9 @@
     <li><b>Step 1</b>, in the script's settings: turn on <b>Copy my bank</b> (under Steps) and run it once.</li>
     <li><b>Step 2</b>: copy the <b>Bank code</b> (under Steps), paste it here and press Load. Then arrange it:
       <ul>
-        <li>Drag items. Click to pick one, Ctrl+click to pick more, Shift+click to pick a run. Dragging a picked item
-          moves all of them. Drop on a tab button to put them at the end of that tab.</li>
+        <li>Drag an item onto another and the two <b>swap places</b>; nothing else moves. Click to pick one, Ctrl+click
+          to pick more, Shift+click to pick a run: dragging a picked item swaps all of them with the items from there on.
+          Drop on a tab button, or on the empty space after a tab's last item, to put them at the end of that tab.</li>
         <li>Start from a <b>ready-made layout</b> (Main, Ironman, Skiller, Simple), made from your own bank, or press
           ⇅ on a tab to order just that tab like the layout picked.</li>
         <li><b>Copy another player's layout</b> from RuneLite's <b>Bank Templates</b> plugin: paste the template on the left and
@@ -661,16 +663,57 @@ function cell(it, ti, i, q) {
     e.preventDefault();
     e.stopPropagation();
     clearMarks();
-    c.classList.add(after(e, c) ? "after" : "before");
+    if (isNew(dragging)) { c.classList.add(after(e, c) ? "after" : "before"); return; }
+    for (const x of swapTargets(dragging, ti, i)) c.parentNode.children[x].classList.add("swap");
   };
-  c.ondragleave = () => c.classList.remove("before", "after");
+  c.ondragleave = clearMarks;
   c.ondrop = e => {
     if (!dragging) return;
     e.preventDefault();
     e.stopPropagation();
-    move(dragging, ti, i + (after(e, c) ? 1 : 0));
+    if (isNew(dragging)) move(dragging, ti, i + (after(e, c) ? 1 : 0));
+    else swap(dragging, ti, i);
   };
   return c;
+}
+
+// An item dragged in from the search has no place to swap: it goes in between, where the mark shows.
+function isNew(list) {
+  return !tabs.some(t => t.items.some(x => x.k === list[0].k));
+}
+
+// The places the dragged items swap with: from the item dropped on, as many as are dragged, none of them dragged
+// itself. Fewer at the end of the tab; none when dropped on a dragged item.
+function swapTargets(list, ti, at) {
+  const moving = new Set(list.map(x => x.k));
+  const items = tabs[ti].items;
+  const out = [];
+  if (moving.has(items[at].k)) return out;
+  for (let i = at; i < items.length && out.length < list.length; i++) if (!moving.has(items[i].k)) out.push(i);
+  return out;
+}
+
+// Swaps the dragged items, in order, with the ones from the drop on. What finds no partner goes to the tab's end.
+function swap(list, ti, at) {
+  const to = swapTargets(list, ti, at);
+  if (!to.length) { dragging = null; clearMarks(); return; }
+  snapshot();
+  const from = new Map();
+  for (const t of tabs) t.items.forEach((x, i) => from.set(x.k, [t, i]));
+  const target = tabs[ti];
+  to.forEach((i, n) => {
+    const [t, j] = from.get(list[n].k);
+    [t.items[j], target.items[i]] = [target.items[i], t.items[j]];
+  });
+  const rest = list.slice(to.length);
+  if (rest.length) {
+    const left = new Set(rest.map(x => x.k));
+    for (const t of tabs) t.items = t.items.filter(x => !left.has(x.k));
+    target.items.push(...rest);
+  }
+  dragging = null;
+  clearMarks();
+  changed();
 }
 
 function after(e, c) {
@@ -679,7 +722,7 @@ function after(e, c) {
 }
 
 function clearMarks() {
-  document.querySelectorAll(".before,.after,.over").forEach(x => x.classList.remove("before", "after", "over"));
+  document.querySelectorAll(".before,.after,.over,.swap").forEach(x => x.classList.remove("before", "after", "over", "swap"));
 }
 
 function dropZone(el, where) {

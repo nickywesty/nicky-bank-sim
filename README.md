@@ -41,7 +41,9 @@ See your OSRS bank tab by tab, arrange it by dragging, and let nickyBankOrganize
 3. **Step 3, in the script:** press **Copy code** in the sim, paste it into **Paste a code** (under Steps), turn on
    **Sort the bank** and run.
 
-Notes: the bank has no gaps in game, so items close up and a placeholder takes no slot until you own the item. The
+Notes: in game a placeholder becomes a bank filler (turn on bank fillers in the bank's settings first; script setting
+**Bank fillers for missing items**), so the rows line up like the sim; once you own the item, run again and it takes
+the filler's spot. Without fillers the bank closes up. Placeholders after a tab's last item get no filler. The
 script leaves the main tab's order as it is. Items you get later go after the listed ones, in the tab with the most of
 their kind.
 

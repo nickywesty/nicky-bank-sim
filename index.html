@@ -102,7 +102,7 @@
         <b>Copy as JSON</b> and paste it here.</div>
       <textarea id="template" placeholder='{ "format": "bank-templates/1", ... }'></textarea>
       <div class="row"><label><input type="checkbox" id="tColumns" checked> Keep its columns: my other items fill the spots of what I don't have</label></div>
-      <div class="row"><label><input type="checkbox" id="tPlan"> Show what I don't have as placeholders</label></div>
+      <div class="row"><label><input type="checkbox" id="tPlan" checked> Keep the spots of what I don't have (placeholders here, bank fillers in game)</label></div>
       <button id="useTemplate">Use template</button>
       <div id="tNote" class="warn"></div>
     </div>
@@ -140,8 +140,10 @@
         so copy the code before you leave.</div>
       <div class="muted">The bank has no gaps: items close up like they do in game. The script keeps the main tab's
         order as it is. Items you get later, which aren't in this list, go after the listed ones in the tab with the most of their kind.
-        A placeholder takes no slot in game (the script can't make real placeholders): the bank closes up, and the item
-        goes in its spot once you have it.</div>
+        A placeholder becomes a bank filler in game, so the rows line up like here: turn on bank fillers in the bank's
+        settings before you run (script setting <b>Bank fillers for missing items</b>, on by default). Without fillers
+        the bank closes up. Once you get the item, run again and it takes the filler's spot. Placeholders after a
+        tab's last item hold nothing up, so they get no filler.</div>
     </div>
   </div>
   <div id="bank" class="panel">

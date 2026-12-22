@@ -20,7 +20,9 @@ See your OSRS bank tab by tab, arrange it by dragging, and let nickyBankOrganize
      plugin (by Spryt): in its side panel open **Browse**, import a layout, right-click it under **My templates**, press
      **Copy as JSON**, paste it under **Copy a layout from Bank Templates** and press **Use template**. Your items go in
      the spots the layout gives them (another version of an item counts: a recolour, a charge, a dose), and what the
-     layout doesn't have goes to the tab with items like it. Pasted with no bank loaded, it shows as placeholders.
+     layout doesn't have goes to the tab with items like it, or else stays in its own tab (a layout of only a main tab,
+     like a pet collection, becomes tab 1 and your tabs move along one). Pasted with no bank loaded, it shows as
+     placeholders.
    - **Line up sets**: ⊞ on a tab (or Every tab) puts full sets side by side, one set a column: helms, bodies, legs,
      shields, gloves and boots each in their own row. The bank has no gaps, so the tab's other items fill the empty
      cells; a tab with too few of them says how many it needs.

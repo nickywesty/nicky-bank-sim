@@ -918,14 +918,15 @@ function matchTemplate(tpl, own, kindOf) {
 }
 
 // The tab (index in the template) for each of your items the template does not have: where another version of it went,
-// else where most of its neighbours in the script's own layout went, else its neighbours in your bank now; -1 for none.
+// else where most of its nearest neighbours in the script's own layout went; -1 for none (it stays in its own tab).
+// Your bank's order now is no guide: a main tab full of everything would send anything anywhere. Only close neighbours count: a template of one tab must not pull in the whole bank.
 function homesFor(rest, homeOf, kindOf) {
   const byKind = new Map();
   for (const t of tabs) for (const x of t.items) if (homeOf.has(x.k) && kindOf.has(x.id)) byKind.set(kindOf.get(x.id), homeOf.get(x.k));
   const homeOfId = new Map();
   for (const t of tabs) for (const x of t.items) if (homeOf.has(x.k)) homeOfId.set(x.id, homeOf.get(x.k));
   const main = presetIds("MAIN") || (presets[0] && presets[0].tabs) || [];
-  const lists = [main.map(t => t.ids), tabs.map(t => t.items.map(x => x.id))];
+  const lists = [main.map(t => t.ids)];
   return rest.map(x => {
     if (kindOf.has(x.id) && byKind.has(kindOf.get(x.id))) return byKind.get(kindOf.get(x.id));
     for (const ls of lists) {
@@ -933,23 +934,22 @@ function homesFor(rest, homeOf, kindOf) {
       if (!ids) continue;
       const at = ids.indexOf(x.id);
       const votes = new Map();
-      for (let d = 1, n = 0; d < ids.length && n < 9; d++) for (const id of [ids[at - d], ids[at + d]]) {
+      for (let d = 1; d <= 4; d++) for (const id of [ids[at - d], ids[at + d]]) {
         if (id === undefined || !homeOfId.has(id)) continue;
         const h = homeOfId.get(id);
         votes.set(h, (votes.get(h) || 0) + 1);
-        n++;
       }
       let best = -1;
       for (const [h, v] of votes) if (best < 0 || v > votes.get(best)) best = h;
-      if (best >= 0) return best;
+      if (best >= 0 && votes.get(best) >= 3) return best;
     }
     return -1;
   });
 }
 
 // A tab's spots (an item, or null for one you have nothing for) closed up the way the bank does, with the columns kept:
-// a row at least half yours stays as it is, its gaps filled by the items of thinner rows above it, then by the extra ones,
-// then by the last items of the tab.
+// a row at least half yours stays as it is, its gaps filled by the items of thinner rows above it, then by the next ones
+// of thinner rows below it (in order, so a list stays a list), then by the extra ones, then by the last items of the tab.
 function closeUp(spots, extra, columns) {
   if (!columns) return [...spots.filter(x => x), ...extra];
   const out = [];
@@ -961,8 +961,17 @@ function closeUp(spots, extra, columns) {
     const mine = row.filter(x => x);
     if (mine.length * 2 < row.length) { loose.push(...mine); continue; }
     while (loose.length >= 8) out.push(...loose.splice(0, 8));
+    const later = () => {
+      for (let j = i + 8; j < spots.length; j += 8) {
+        const r = spots.slice(j, j + 8);
+        if (r.filter(x => x).length * 2 >= r.length) continue;
+        const at = r.findIndex(x => x);
+        if (at >= 0) { const y = spots[j + at]; spots[j + at] = null; return y; }
+      }
+      return null;
+    };
     for (const x of row) {
-      let y = x || loose.shift() || spare.shift();
+      let y = x || loose.shift() || later() || spare.shift();
       while (!y && spots.length > i + 8) y = spots.pop();
       if (y) out.push(y);
     }
@@ -980,25 +989,48 @@ async function useTemplate() {
   // what an earlier template put in as placeholders goes; yours stay
   for (const t of tabs) t.items = t.items.filter(x => !x.tpl);
   const own = tabs.flatMap(t => t.items);
+  const was = new Map();
+  for (const t of tabs) for (const x of t.items) was.set(x.k, t.n);
   const plan = $("tPlan").checked || !own.length;
   const got = matchTemplate(tpl, own, kindOf);
   const homeOf = new Map();
   tpl.tabs.forEach((t, ti) => t.slots.forEach(id => { if (got.has(id)) homeOf.set(got.get(id).k, ti); }));
   const rest = own.filter(x => !homeOf.has(x.k));
   const extra = tpl.tabs.map(() => []);
-  const toMain = [];
-  homesFor(rest, homeOf, kindOf).forEach((h, i) => (h < 0 ? toMain : extra[h]).push(rest[i]));
+  const stay = new Map();   // your tab number -> your items the template has no place for: they keep their tab
+  let moved = 0;
+  homesFor(rest, homeOf, kindOf).forEach((h, i) => {
+    const x = rest[i];
+    if (h >= 0) { extra[h].push(x); moved++; return; }
+    const n = was.get(x.k) || 0;
+    if (!stay.has(n)) stay.set(n, []);
+    stay.get(n).push(x);
+  });
   const next = tpl.tabs.map((t, ti) => ({ n: t.n, items: closeUp(
     t.slots.map(id => got.get(id) || (id && plan ? Object.assign(item(id, true), { tpl: true }) : null)), extra[ti], $("tColumns").checked) }));
   if (!next.some(t => t.n === 0)) next.push({ n: 0, items: [] });
-  next[next.length - 1].items.push(...toMain);
+  const main = next.find(t => t.n === 0);
+  // your own tabs go in the numbers the template leaves free, in their order; past tab 9 they go to the main tab
+  const free = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(n => !next.some(t => t.n === n && t.items.length));
+  let renumbered = false;
+  for (const n of [...stay.keys()].sort((a, b) => a - b)) {
+    if (n === 0) { main.items.push(...stay.get(n)); continue; }
+    const to = free.shift();
+    if (to === undefined) { main.items.push(...stay.get(n)); renumbered = true; continue; }
+    if (to !== n) renumbered = true;
+    const t = next.find(y => y.n === to);
+    if (t) t.items.push(...stay.get(n)); else next.push({ n: to, items: stay.get(n) });
+  }
+  next.sort((a, b) => (a.n || 99) - (b.n || 99));
   tabs = next.filter(t => t.n === 0 || t.items.length);
   picked = new Set();
   changed();
   $("msg").textContent = $("tNote").textContent = !own.length
     ? "Showing \"" + tpl.name + "\" as placeholders. Load your Bank code, then press Use template again to lay out your own bank."
     : "Laid out like \"" + tpl.name + "\": you have " + got.size + " of its " + tpl.count + " items"
-      + (rest.length ? ", and your other " + rest.length + " went to the tabs with items like them" : "") + ". Undo goes back.";
+      + (moved ? ", " + moved + " more went in with items like them" : "")
+      + (rest.length > moved ? ", your other " + (rest.length - moved) + " stayed in their own tabs"
+        + (renumbered ? " (moved along to make room)" : "") : "") + ". Undo goes back.";
 }
 
 function showPresets() {

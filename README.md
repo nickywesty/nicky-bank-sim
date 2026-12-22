@@ -14,9 +14,12 @@ See your OSRS bank tab by tab, arrange it by dragging, and let nickyBankOrganize
      button above the bank works like the game's Insert mode instead: the item goes in between. Drop on a tab
      button, or on the empty space after a tab's last item, to put items at the end of that tab, or on the box at the
      bottom to make a new tab.
-   - **Ready-made layouts** (Main / PvM, Ironman, Skiller, Simple) are made by the script from your own bank:
+   - **Ready-made layouts** are made by the script from your own bank. Main / PvM comes three ways (all gear in one
+     tab; a tab per combat style; supplies first), Ironman three ways (all gear in one tab; a tab per combat style; a
+     tab per skill), each Ironman one with an Alch tab of the junk, plus Skiller and Simple (4 tabs).
      **Use it** lays out the whole bank, and **⇅** on a tab orders just that tab like the picked layout.
-   - **Copy another player's layout** from RuneLite's [Bank Templates](https://runelite.net/plugin-hub/show/bank-templates)
+   - **Copy another player's layout** (experimental: check the result before you copy the code; the ready-made
+     layouts are the safe choice) from RuneLite's [Bank Templates](https://runelite.net/plugin-hub/show/bank-templates)
      plugin (by Spryt): in its side panel open **Browse**, import a layout, right-click it under **My templates**, press
      **Copy as JSON**, paste it under **Copy a layout from Bank Templates** and press **Use template**. Your items go in
      the spots the layout gives them (another version of an item counts: a recolour, a charge, a dose), and what the
